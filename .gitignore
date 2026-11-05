@@ -50,3 +50,6 @@ Thumbs.db
 Desktop.ini
 $null
 -p
+
+# ---- Build Cloudflare Pages (sinh bởi scripts/build-pages.mjs) ----
+dist/
