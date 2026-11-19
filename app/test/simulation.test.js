@@ -370,9 +370,15 @@ test('nguồn MMF: sai số dưới một xu không làm dừng hồ sơ 50 tỷ
   const c=context(),s=c.state;
   c.setNow(2026*12+9);s.lifePlan=c.newLifePlan(c.NOW); // state mẫu đầy đủ, neo độc lập ngày chạy test
   s.simYears=40;s.assets.mmf=50e9;
+  // Fix the path so changing the market generator cannot remove this withdrawal.
+  const flat=(rate)=>Array(480).fill(Math.expm1(Math.log1p(rate)/12));
+  s.series={cp:flat(.09),gold:flat(.07),land:flat(.06)};
+  s.series.cp[382]=-.10;
   const sim=c.runSim(true),m=sim.months;
   assert.equal(m.length,480);
-  near(m[384].drawn.mmf-m[384].mmfSpentBySrc.tk,0,.01);
+  const month=m.slice(384).find(row=>row.mmfSpentBySrc.tk>0&&row.drawn.mmf>0);
+  assert.ok(month,'cần có tháng dùng MMF có nguồn từ tiết kiệm');
+  near(month.drawn.mmf,Object.values(month.mmfSpentBySrc).reduce((sum,amount)=>sum+amount,0),.01);
   assert.ok(Number.isFinite(m.at(-1).total)&&m.at(-1).total>0);
   m.forEach(x=>assert.ok(Math.abs(x.ledger.error)<=Math.max(.01,x.total*1e-10)));
 });
@@ -386,6 +392,25 @@ test('CAGR constraint resolves previously failing saturated-year example',()=>{l
 test('all three assets: annual and monthly returns agree; exact target CAGR',()=>{let c=fresh(5);for(let seed=0;seed<20;seed++)for(let k of c.SERIES_KEYS){let a=c.generateMonthly(k,c.state.seriesMeta[k],5,seed,c.makeWorld(seed,5),true);near(c.annualCAGR(a),c.state.seriesMeta[k].cagr,1e-12);let product=c.annualReturns(a).reduce((p,r)=>p*(1+r),1);near(product,a.reduce((p,r)=>p*(1+r),1),1e-10);}});
 test('zero volatility has no fixed artificial crisis',()=>{let c=fresh(5);for(let k of c.SERIES_KEYS){let a=c.generateMonthly(k,{cagr:.06,sigma:0},5,42,null,false);a.forEach(r=>near(r,1.06**(1/12)-1,1e-12));}});
 test('seed reproducibility and uncertain future CAGR',()=>{let c=fresh(5),meta={cagr:.09,sigma:.25};let a=c.generateMonthly('cp',meta,5,5,null,false),b=c.generateMonthly('cp',meta,5,5,null,false),d=c.generateMonthly('cp',meta,5,6,null,false);assert.deepEqual(a,b);assert.notDeepEqual(a,d);assert.ok(Math.abs(c.annualCAGR(a)-.09)>1e-6);});
+test('generated paths bound every rolling year, including historical block joins',()=>{
+  const c=context();
+  for(const [key,low,high] of [['cp',-.65,1.2],['gold',-.40,1.2],['land',-.35,.50]]){
+    for(const meta of [c.state.seriesMeta[key],{cagr:.09,sigma:.8},{cagr:-.65,sigma:.8},{cagr:.8,sigma:.8}]){
+      for(const fitted of [false,true]){
+        const path=c.generateMonthly(key,meta,100,12345,null,fitted);
+        assert.equal(path.length,1200);
+        if(fitted)near(c.annualCAGR(path),meta.cagr,1e-12);
+        let rolling=0;
+        const logs=path.map(Math.log1p);
+        for(let i=0;i<logs.length;i++){
+          assert.ok(Number.isFinite(logs[i]));
+          rolling+=logs[i]-(i>=12?logs[i-12]:0);
+          if(i>=11)assert.ok(Math.expm1(rolling)>=Math.min(low,meta.cagr)-1e-10&&Math.expm1(rolling)<=Math.max(high,meta.cagr)+1e-10);
+        }
+      }
+    }
+  }
+});
 test('horizon extension preserves all existing edited months',()=>{let c=fresh(2);c.state.series.cp[3]=.12;let original=[...c.state.series.cp];c.state.simYears=3;c.ensureSeries();assert.deepEqual([...c.state.series.cp.slice(0,24)],original);assert.equal(c.state.series.cp.length,36);});
 test('risk quantiles reproduce with an explicit seed and respond to changed assumptions',()=>{let c=fresh(2);c.state.assets.cp=100e6;let a=c.riskCheck(20,false,0),b=c.riskCheck(20,false,0);assert.deepEqual(a,b);assert.ok(a.p10<=a.p50&&a.p50<=a.p90);c.state.seriesMeta.cp.cagr=.2;assert.ok(c.riskCheck(20,false,0).p50>a.p50);});
 test('risk defaults to 1000 fresh scenarios per call without changing the saved plan',()=>{

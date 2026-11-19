@@ -62,7 +62,7 @@ var state = {
   rates:{mmf:4.5, tk:6.5, tp:6, tkShort:3, tkMedium:4.5, tpEarlyFee:2, tpMinMonths:12, cpBuyFee:0, cpSellFee:0},
   seriesMeta:{gold:{cagr:.07,sigma:.15},cp:{cagr:.09,sigma:.25},land:{cagr:.06,sigma:.12}},
   series:{gold:[], cp:[], land:[]},
-  seriesV:3, /* giữ nguyên các chuỗi tháng đã lưu khi nâng cấp */
+  seriesV:MODEL_VERSION, /* giữ nguyên các chuỗi tháng đã lưu khi nâng cấp */
   /* Chế độ lương hưu: 'simple' = nhập trực tiếp (MẶC ĐỊNH — dòng tiền chính xác từ nguồn của người dùng);
      'estimate' = ước tính nhanh từ giai đoạn đóng theo luật — chỉ tham khảo */
   pensionMode:'simple',

@@ -546,7 +546,7 @@ $('riskBtn').onclick = function(){
     seed = seed>>>0;
     var r;try{r=riskCheck(1000,true,seed);}catch(e){showSimulationError(e.message);return;}
     if(typeof profileNoteRiskRun==='function')profileNoteRiskRun(r, seed);
-    el.innerHTML = '<b>'+fmtNumVN(r.n,0)+' kịch bản mới (mô hình tháng có trạng thái kinh tế, không ép CAGR):</b> thanh khoản cuối kỳ theo giá hiện tại — P10 <b style="color:#b45309">'+fmtTr(r.p10)+'</b> · P50 <b>'+fmtTr(r.p50)+'</b> · P90 <b style="color:#059669">'+fmtTr(r.p90)+'</b>'+
+    el.innerHTML = '<b>'+fmtNumVN(r.n,0)+' kịch bản mới (cổ phiếu và vàng dựa trên lịch sử):</b> thanh khoản cuối kỳ theo giá hiện tại — P10 <b style="color:#b45309">'+fmtTr(r.p10)+'</b> · P50 <b>'+fmtTr(r.p50)+'</b> · P90 <b style="color:#059669">'+fmtTr(r.p90)+'</b>'+
       ' · <b style="color:'+(r.runOutRate>0?'#dc2626':'#059669')+'">'+pct(r.runOutRate)+' kịch bản cạn tiền</b>'+
       (r.runOutRate > 0 ? ' — tuổi cạn trung vị <b>'+r.medianRunOutAge+'</b>, mức thiếu bq '+fmtTr(r.avgShortfall)+'/kịch bản' : ' — không kịch bản nào cạn tiền');
     btn.disabled = false;

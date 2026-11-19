@@ -150,6 +150,8 @@ test('profile: kết quả rủi ro của engine cũ bị đánh dấu cũ, bả
   // Kết quả lưu từ v14 (bản lỗi đợt 96) — phải bị từ chối dù sig khớp
   c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:c.MODEL_VERSION, strategyVersion:14, sig:c.prSigHash('sig-demo') };
   assert.equal(c.prRiskRunUsable(), null, 'kết quả v14 phải hết hiệu lực');
+  c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:3, strategyVersion:c.STRATEGY_ENGINE_VERSION, sig:c.prSigHash('sig-demo') };
+  assert.equal(c.prRiskRunUsable(), null, 'kết quả mô hình trước hiệu chỉnh lịch sử phải hết hiệu lực');
   // Kết quả của engine hiện hành, sig khớp → được chấp nhận
   c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:c.MODEL_VERSION, strategyVersion:c.STRATEGY_ENGINE_VERSION, sig:c.prSigHash('sig-demo') };
   assert.equal(c.prRiskRunUsable(), c.prRiskRun);

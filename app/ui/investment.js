@@ -46,7 +46,9 @@ function renderSeriesChart(boxId, key, title, color){
   function cagrYearly(a){ return Math.pow(1+seriesCAGR(a), 12)-1; } // CAGR tháng → quy ra năm
   /* U04 — tooltip cho giá trị đủ chính xác của tham số đang dùng (ô hiển thị làm tròn 0,1%) */
   var cagrTip='Ô hiển thị làm tròn 0,1%. Tham số CAGR chính xác: '+fmtNumVN(meta.cagr*100,4)+'%/năm · đường hiện tại thực tế: '+fmtNumVN(cagrYearly(arr)*100,4)+'%/năm';
-  var sigmaTip='Ô hiển thị làm tròn 0,1%. Độ biến động chính xác: '+fmtNumVN(meta.sigma*100,4)+'% (năm hóa theo căn 12 của log-return tháng)';
+  var sigmaTip='Mức biến động mục tiêu: '+fmtNumVN(meta.sigma*100,4)+'% (năm hóa từ lợi suất log tháng). '+
+    (key==='land'?'Biên kịch bản có thể làm giảm biến động thực tế.':
+      'Mức dao động bị giới hạn theo dữ liệu tham chiếu nên có thể thấp hơn mức nhập.');
   var s = '<div class="top"><b>'+title+'</b><span class="badge" id="badge-'+key+'">CAGR '+pct(cagrYearly(arr))+'</span>'+
     '<span class="badge live" id="live-'+key+'">kéo để chỉnh</span>'+
     '<label title="'+esc(cagrTip)+'">CAGR %<input type="text" inputmode="decimal" class="num" data-sm="cagr" data-key="'+key+'" value="'+vnNumStr(cPct)+'"></label>'+

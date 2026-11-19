@@ -69,8 +69,11 @@ function buildContext() {
 
 function fingerprint() {
   const c = buildContext();
+  // Keep this fixture independent of the market generator. These saved series
+  // were produced by v3 and retain the existing cash-flow regression coverage.
+  c.state.series = require('./golden-saved-series.json');
   const sim = c.runSim(true);
-  const risk = c.riskCheck(20, true, 0); // Tái lập bộ đường baseline; UI luôn dùng seed ngẫu nhiên mới.
+  const risk = c.riskCheck(20, true, 0); // Seed cố định để đối chiếu mô hình rủi ro hiện hành.
   return {
     months: sim.months,
     years: sim.years,

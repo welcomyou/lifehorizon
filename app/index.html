@@ -787,7 +787,7 @@
     <div class="kpi" style="border:0;padding:0;"><div class="t">Kiểm tra rủi ro — 1.000 đường lợi suất tương lai khác nhau</div>
       <div style="display:flex; gap:10px; align-items:center; margin-top:6px;">
         <button type="button" class="btn" id="riskBtn">⚙ Kiểm tra rủi ro — 1.000 kịch bản</button>
-        <span class="hint" id="riskOut" style="margin:0;">Mỗi lần bấm tạo 1.000 đường giá giả định từ cấu hình đã nhập. P10/P50/P90 và tỷ lệ cạn tiền chỉ là kết quả trong mô hình, không phải xác suất thực tế.</span>
+        <span class="hint" id="riskOut" style="margin:0;">Cổ phiếu và vàng lấy mẫu theo các đoạn lịch sử nhiều năm, điều chỉnh theo CAGR và độ biến động đã nhập. Tỷ lệ cạn tiền là kết quả của mô hình.</span>
       </div>
     </div>
   </div>
@@ -878,23 +878,24 @@
   </div>
 </div>
 
-<script src="core/model.js"></script>
+<script src="core/market-history.js?v=4"></script>
+<script src="core/model.js?v=4"></script>
 <script src="core/pension.js"></script>
 <script src="core/compare.js?v=20261011-96"></script>
 <script src="core/debt.js?v=20261004-94"></script>
 <script src="core/simulation.js?v=20261011-96"></script>
 <script src="core/strategy.js?v=20261011-96"></script>
-<script src="core/series.js"></script>
+<script src="core/series.js?v=4"></script>
 <script src="core/profiles.js"></script>
-<script src="state/defaults.js?v=20261004-94"></script>
+<script src="state/defaults.js?v=20261113-4"></script>
 <script src="state/persist.js?v=20261004-94"></script>
 <script src="ui/common.js"></script>
 <script src="ui/setup.js"></script>
 <script src="ui/debt.js"></script>
 <script src="ui/bhxh.js?v=20261011-96"></script>
-<script src="ui/investment.js?v=20261004-94"></script>
+<script src="ui/investment.js?v=20261113-4"></script>
 <script src="ui/strategy.js"></script>
-<script src="ui/results.js?v=20261011-96"></script>
+<script src="ui/results.js?v=20261113-4"></script>
 <script src="ui/compare.js?v=20261002-45"></script>
 <script src="ui/profiles.js"></script>
 <script src="ui/app.js"></script>

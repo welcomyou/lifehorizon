@@ -3,7 +3,7 @@
    QUYỀN GHI state (nơi duy nhất ngoài persist.js): state.series, state.seriesV,
    state.seriesMeta[key].cagr (đồng bộ lại khi đổi kỳ), state.seriesSeeds (regenerateSeries).
    ĐỌC: state.simYears/scenarioSeed/seriesSeeds/seriesMeta/infl/birthYear. riskCheck chạy runSim
-   với world mới mỗi kịch bản và seed ngẫu nhiên mới mỗi lượt — không ép CAGR, không đổi state. */
+   với bộ đoạn lịch sử mới mỗi kịch bản và seed mới mỗi lượt — không ép CAGR, không đổi state. */
 function ensureSeries(){
   if(!Number.isInteger(state.simYears)||state.simYears<1||state.simYears>100) return;
   var count=state.simYears*12, world=makeWorld(state.scenarioSeed,state.simYears);
@@ -24,10 +24,20 @@ function regenerateSeries(key, newSeed){
   if(newSeed) state.seriesSeeds[key]=Math.floor(Math.random()*0x7fffffff);
   state.series[key]=generateMonthly(key,state.seriesMeta[key],state.simYears,state.seriesSeeds[key],makeWorld(state.scenarioSeed,state.simYears),true);
 }
+function riskScenarioSeries(metas, years, seed, index){
+  var marketSeed=(770900+seed+index*7)>>>0;
+  var landSeed=(777003+seed+index*3)>>>0;
+  // Equity and gold share block dates when their histories overlap.
+  return {
+    cp:generateMonthly('cp',metas.cp,years,marketSeed,null,false),
+    gold:generateMonthly('gold',metas.gold,years,marketSeed,null,false),
+    land:generateMonthly('land',metas.land,years,landSeed,makeWorld(marketSeed,years),false)
+  };
+}
 function riskCheck(nRuns,withBhxh,seed){
   nRuns=nRuns||1000; withBhxh=withBhxh!==false;
   // Mỗi lượt người dùng chạy lấy seed mới. Seed tường minh chỉ phục vụ kiểm thử tái lập;
-  // seed 0 giữ bộ đường cũ để golden vẫn kiểm tra đúng mọi công thức dòng tiền.
+  // seed 0 dùng để đối chiếu phiên bản mô hình hiện hành trong golden.
   if(seed===undefined||seed===null){
     seed=typeof crypto!=='undefined'&&typeof crypto.getRandomValues==='function'
       ? crypto.getRandomValues(new Uint32Array(1))[0]
@@ -36,8 +46,7 @@ function riskCheck(nRuns,withBhxh,seed){
   seed=seed>>>0;
   var liq=[], ages=[], shortTot=0, disc=Math.pow(1+state.infl/100,state.simYears);
   for(var i=0;i<nRuns;i++){
-    var world=makeWorld((770900+seed+i*7)>>>0,state.simYears), sr={};
-    SERIES_KEYS.forEach(function(key,j){ sr[key]=generateMonthly(key,state.seriesMeta[key],state.simYears,(777001+seed+i*3+j)>>>0,world,false); });
+    var sr=riskScenarioSeries(state.seriesMeta,state.simYears,seed,i);
     var sim=runSim(withBhxh,{series:sr,compact:true}), last=sim.years[sim.years.length-1];
     liq.push(last.end.liquid/disc);
     if(sim.firstShort>=0){ ages.push(Math.floor(sim.firstShort/12)-state.birthYear); shortTot+=sim.shortfall; }

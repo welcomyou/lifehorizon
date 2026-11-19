@@ -8,6 +8,7 @@ const PRECACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './core/market-history.js?v=4',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
