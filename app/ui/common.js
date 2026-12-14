@@ -268,8 +268,7 @@ function riskSummaryHtml(r){
     return '<span title="'+fmtMoney(Math.ceil(x))+' đ">'+fmtNumVN(Math.ceil(x*100/unit)/100,2)+(unit===1e9?' tỷ đ':' triệu đ')+'</span>';
   }
   var html='<div class="risk-lead"><strong>Đến '+age(ageAt(NOW+state.simYears*12-1))+'</strong>'+
-    row('Tài sản tăng',pct(d.rising/n))+
-    row('Tài sản đi ngang hoặc chưa rõ xu hướng',pct(d.steady/n))+
+    row('Tài sản tăng hoặc đi ngang',pct((d.rising+d.steady)/n))+
     row('Tài sản giảm dần nhưng vẫn đủ chi',pct(d.declining/n))+
     row('Đã cạn tiền chi tiêu từ trước',pct(d.affected/n))+'</div>';
   if(d.declining||d.affected){

@@ -1556,7 +1556,10 @@ test('four exclusive groups, distinct average ages and shared reserve',()=>{
   near(d.emptyAge,c.ageAt(c.NOW)+1.5);
   assert.ok(d.reserveMax>d.reserveMean&&d.reserveMean>0);
   const html=c.riskSummaryHtml(r);
-  assert.equal(html.match(/20,0%/g).length,3);assert.match(html,/40,0%/);
+  assert.match(html,/Tài sản tăng hoặc đi ngang<\/span><b>40,0%/);
+  assert.equal(html.match(/20,0%/g).length,1);
+  assert.equal(html.match(/40,0%/g).length,2);
+  assert.doesNotMatch(html,/Tài sản đi ngang hoặc/);
   assert.doesNotMatch(html,/Rủi ro cao|trung vị|NaN/);
 });
 
