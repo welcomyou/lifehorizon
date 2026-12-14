@@ -147,7 +147,7 @@ function renderPlots(){
     });
     h+='<div class="property-card '+(PCOLORS[i%PCOLORS.length])+'" data-o="'+objToken(p)+'">'+
       '<div class="prow1"><div><label>Tên bất động sản</label><input aria-label="Tên BĐS '+(i+1)+'" value="'+esc(p.label)+'" data-f="label" data-i="'+i+'"></div>'+
-      '<label class="pchk" style="margin:0 0 4px;" title="Cho phép bán sớm khi tài sản thanh khoản cạn. Năm bán đã nhập vẫn được thực hiện."><input type="checkbox"'+(p.sellable===false?'':' checked')+' data-f="sellable" data-i="'+i+'">Có thể bán</label>'+
+      '<label class="pchk" style="margin:0 0 4px;" title="Cho phép bán sớm khi tài sản thanh khoản cạn. Năm bán đã nhập vẫn được thực hiện."><input type="checkbox"'+(p.sellable===false?'':' checked')+' data-f="sellable" data-i="'+i+'">Bán ngay khi thiếu tiền</label>'+
       '<button class="del" data-i="'+i+'" aria-label="Xóa BĐS '+(i+1)+'">✕</button></div>'+
       '<div class="row property-values"><div><label>Diện tích m²</label><input type="text" inputmode="decimal" class="num" aria-label="Diện tích BĐS '+(i+1)+'" value="'+vnNumStr(p.area)+'" data-f="area" data-i="'+i+'"></div>'+
       '<div><label>Năm sở hữu</label><input type="text" inputmode="numeric" class="num" aria-label="Năm sở hữu BĐS '+(i+1)+'" value="'+(p.ownYear==null?'':p.ownYear)+'" placeholder="Đã có" data-f="ownYear" data-i="'+i+'" title="Để trống nếu đã có. Trước năm sở hữu chưa tính tài sản, tiền thuê hay chi phí."></div>'+

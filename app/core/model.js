@@ -152,9 +152,12 @@ function boundMarketMonths(key, cagr, logs){
   });
   return monthly.map(Math.expm1);
 }
+function marketSigmaLimit(key){
+  return MARKET_STATS[key]?MARKET_STATS[key].vol*MAX_MARKET_SCALE:Infinity;
+}
 function sampleMarketReturns(key, meta, years, seed){
   var count=years*12, logs=[], drift=Math.log1p(meta.cagr)/12;
-  var stats=MARKET_STATS[key], scale=Math.min(meta.sigma/stats.vol,MAX_MARKET_SCALE);
+  var stats=MARKET_STATS[key], scale=Math.min(meta.sigma,marketSigmaLimit(key))/stats.vol;
   if(!scale)return Array(count).fill(Math.expm1(drift));
   makeMarketBlocks(count,seed).forEach(function(entry){
     var block=entry[key];

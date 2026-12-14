@@ -158,7 +158,7 @@ function runSim(withBhxh,opt){
   var plots=state.landPlots.map(function(p){var own=plotOwnIdx(p);return {id:p.id,label:p.label,ownYear:p.ownYear,own:own,baseNom:plotValue(p)*Math.pow(1+state.infl/100,own/12),area:p.area,rent:p.rent,rentVnd:p.rentVnd||0,rentFromYear:p.rentFromYear==null?null:p.rentFromYear,rentGrowth:p.rentGrowth||0,saleYear:p.saleYear,salePrice:p.salePrice,sellable:p.sellable!==false,expenses:p.expenses||[],idx:1,sold:false};});
   var boughtPlots={};(state.debts||[]).forEach(function(d){if(d.startMonth!=null&&d.plotId)boughtPlots[d.plotId]=true;});
   var debts=debtBook();
-  var years=[],months=[],firstShort=-1,shortfall=0,pensionGot=0,evIn=0,evOut=0,landSold=0,initial=0,curMi=0;
+  var years=[],months=[],firstShort=-1,shortfall=0,realShortfall=0,firstEmergencySale=-1,pensionGot=0,evIn=0,evOut=0,landSold=0,initial=0,curMi=0;
   /* MMF là nguồn chi trực tiếp; nhãn nguồn theo tiền đã rút từ MMF. Tiền bán tài sản nạp vào
      MMF được giữ theo nguồn cho tới khi dùng để chi, nên tái cân bằng không tự đổi màu đường NAV. */
   /* MMF là tiền chung: ghi nguồn theo quy ước chi khoản vào trước, đầu tư khoản vào sau.
@@ -350,13 +350,18 @@ function runSim(withBhxh,opt){
         var proceeds=p.baseNom*p.idx,settlement=debtSettlePlot(debts,p.id,proceeds,mi),netSale=proceeds-settlement.paid;
         var nextDues=debtDues(debts,mi),nextDue=nextDues.reduce(function(s,x){return s+x.due;},0),relief=debtDue-nextDue;
         dues=nextDues;debtDue=nextDue;required-=relief;
+        if(firstEmergencySale<0)firstEmergencySale=m;
         var available=netSale+relief,used=Math.min(available,need);
         debtPayoff+=settlement.paid;debtSaleInterest+=settlement.interest;p.sold=true;sales+=proceeds;need-=used;ordinary+=available-used;record('land',Math.min(netSale,used));
         stripPlotForecast(p,mi);
       });
     }
     var shortage=need>1e-6?need:0;
-    if(shortage){shortfall+=shortage;if(firstShort<0)firstShort=m;}
+    if(shortage){
+      shortfall+=shortage;
+      realShortfall+=shortage/Math.pow(1+state.infl/100,(mi+1)/12);
+      if(firstShort<0)firstShort=m;
+    }
     var debtStep=debtApplyDues(dues,Math.min(debtDue,required-shortage));
     if(debtPayoff>0||debtStep.paid<debtDue-1e-7){
       forecast[mi].debtPayment=debtDue;
@@ -449,7 +454,7 @@ function runSim(withBhxh,opt){
     var flows=[['Lương hưu',y.pen],['Thu nhập',y.inc],['BĐS',y.landSold],['Thu sự kiện',y.evIn],['Khoản vay',y.loanDraw]].sort(function(a,b){return b[1]-a[1];});
     y.src=flows[0][1]>0?flows[0][0]:'Tích lũy';
   });
-  var result={years:years,months:months,shortfall:shortfall,firstShort:firstShort,pensionGot:pensionGot,evIn:evIn,evOut:evOut,landSold:landSold,initial:initial,initialDebt:initialDebt,retireIdx:summary.retireIdx,bhxh:summary,bhtnGot:0,lumpGot:0,doLump:false,savingsForfeited:savings.forfeited,tpRedemptionFees:tp.fees};
+  var result={years:years,months:months,shortfall:shortfall,realShortfall:realShortfall,firstEmergencySale:firstEmergencySale,firstShort:firstShort,pensionGot:pensionGot,evIn:evIn,evOut:evOut,landSold:landSold,initial:initial,initialDebt:initialDebt,retireIdx:summary.retireIdx,bhxh:summary,bhtnGot:0,lumpGot:0,doLump:false,savingsForfeited:savings.forfeited,tpRedemptionFees:tp.fees};
   result.strategyStats=strategyStats;return result;
 }
 /* ===== Đường so sánh "Nếu 100% tài khoản là tiết kiệm" (Tab 7) =====
@@ -514,7 +519,7 @@ function validateState(plan){
   if(!floatingYears[0])add('error','t6','Kịch bản lãi vay thả nổi cần mốc năm 0.');
   Object.keys(state.assets).forEach(function(k){number(state.assets[k],'Tài sản '+k,'t2',0,1e16,false);});
   number(state.goldChi,'Số chỉ vàng','t2',0,1e9,true);number(state.goldPrice,'Giá mua vàng','t2',1,1e15,false);number(state.goldSpread,'Chênh lệch giá vàng','t6',0,99,false);
-  SERIES_KEYS.forEach(function(k){var meta=state.seriesMeta[k];number(meta.cagr,'CAGR '+k,'t6',-.65,.8,false);number(meta.sigma,'Độ biến động '+k,'t6',0,.8,false);if(state.series[k].some(function(r){return !finiteNumber(r)||r<=-1;}))add('error','t6','Chuỗi '+k+' có lợi suất tháng không hợp lệ.');});
+  SERIES_KEYS.forEach(function(k){var meta=state.seriesMeta[k];number(meta.cagr,'Tăng trưởng kỳ vọng '+k,'t6',-.65,.8,false);number(meta.sigma,'Độ biến động '+k,'t6',0,.8,false);if(state.series[k].some(function(r){return !finiteNumber(r)||r<=-1;}))add('error','t6','Chuỗi '+k+' có lợi suất tháng không hợp lệ.');});
   var ips=state.incomePeriods.slice().sort(function(a,b){return a.fromY-b.fromY;}),previousEnd=-Infinity;
   if(!state.lifePlan)ips.forEach(function(p){
     number(p.fromY,'Năm đầu pha','t5',1900,2200,true);if(p.toY!==null)number(p.toY,'Năm cuối pha','t5',p.fromY,2200,true);

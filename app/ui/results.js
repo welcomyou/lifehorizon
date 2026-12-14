@@ -31,7 +31,7 @@ function drawMainChart(sim){
   var n = ms.length;
   var hasDebt=(state.debts||[]).length>0,sonly=hasDebt?null:savingsOnlyNav(sim);
   $('savingsLegend').hidden=hasDebt;
-  $('savingsHint').textContent=hasDebt?'Đường so sánh 100% tiết kiệm được ẩn khi có khoản vay vì phép đối chiếu cũ chưa tính dòng vay và trả nợ.':'Đường 100% tiết kiệm giả định toàn bộ NAV ban đầu thành tiền gửi; không còn BĐS, tiền thuê hoặc tiền bán BĐS về sau.';
+  $('savingsHint').textContent=hasDebt?'Đường so sánh 100% tiết kiệm được ẩn khi có khoản vay vì phép đối chiếu cũ chưa tính dòng vay và trả nợ.':'Đường 100% tiết kiệm giả định toàn bộ Tổng tài sản ban đầu thành tiền gửi; không còn BĐS, tiền thuê hoặc tiền bán BĐS về sau.';
   /* R09 — miền trục phải chứa cả điểm NAV BAN ĐẦU (path đã thêm điểm i=-1): khi chi hết ngay tháng đầu
      làm NAV các tháng về 0, điểm đầu vẫn nằm trong vùng vẽ thay vì bay ngoài trục. */
   var maxY = Math.max(1e9, sim.initial || 0);
@@ -41,7 +41,7 @@ function drawMainChart(sim){
   function X(i){ return L + (i+1)/n*(W-L-R); }
   function Y(v){ return T + (1-v/maxY)*(H-T-B); }
   /* Nguồn chi chính THEO THÁNG — cùng bộ quy tắc với cột "Nguồn chính" của bảng năm:
-     thiếu chi > tài sản bị rút (nhiều nhất) > Lương hưu/Thu nhập (dòng tiền đủ chi, không rút tài sản)
+     thiếu chi > tài sản bị rút (nhiều nhất) > Lương hưu/thánghu nhập (dòng tiền đủ chi, không rút tài sản)
      > bán BĐS > thu sự kiện > tích lũy. F15: không còn nhãn "Sự kiện" suy từ chi.
      Đợt 36 — chi từ Quỹ MMF thì hiển thị NGUỒN GIÁN TIẾP: tài sản đã bán nạp vào MMF gần nhất
      (engine gán sẵn trong effDrawn — phần rút MMF được tính theo nguồn của lô tiền đã dùng);
@@ -93,7 +93,7 @@ function drawMainChart(sim){
   segs.forEach(function(g2){
     var d='';
     for(var q=g2.i0; q<=g2.i1; q++) d += (q===g2.i0?'M':' L')+X(q).toFixed(1)+','+Y(navAt(q)).toFixed(1);
-    s += '<path d="'+d+'" fill="none" stroke="'+g2.c+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><title>'+(g2.i0<0?'NAV ban đầu':ymToStr(NOW+g2.i0))+' → '+ymToStr(NOW+g2.i1)+': '+srcByMi[g2.i1]+'</title></path>';
+    s += '<path d="'+d+'" fill="none" stroke="'+g2.c+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><title>'+(g2.i0<0?'Tổng tài sản ban đầu':ymToStr(NOW+g2.i0))+' → '+ymToStr(NOW+g2.i1)+': '+srcByMi[g2.i1]+'</title></path>';
   });
   /* Dấu viền cho TỪNG tài sản bán nạp ròng MMF, kể cả khi nguồn ấy không lớn nhất tháng. */
   ms.forEach(function(m,i){
@@ -214,7 +214,7 @@ function drawAllocChart(sim){
   var maxV = Math.max(1, sim.initial || 0, hasDebt?sim.initialDebt:0);
   Object.keys(g0).forEach(function(k){ maxV = Math.max(maxV, g0[k]); });
   ms.forEach(function(r){ maxV=Math.max(maxV,r.total,hasDebt?r.debt:0); });
-  function X(i){ return L + (i+1)/n*(W-L-R); } /* U03 — 1 bước bên trái cho điểm NAV ban đầu */
+  function X(i){ return L + (i+1)/n*(W-L-R); } /* U03 — 1 bước bên trái cho điểm Tổng tài sản ban đầu */
   function Y(v){ return T + (1-v/maxV)*(H-T-B); }
   var GROUPS = Object.keys(ASSET_COLORS).map(function(k){ return {k:k, lab:ASSET_COLORS[k].lab, c:ASSET_COLORS[k].c}; });
   var s = '<svg viewBox="0 0 '+W+' '+H+'">';
@@ -476,34 +476,33 @@ function renderSimulationResults(vs){
       (s.eligible ? 'ước tính từ luật · từ '+ymToStr(s.retireIdx)+' · +'+vnNumStr(state.pensionIdx)+'%/năm · tỷ lệ '+vnNumStr(s.rate)+'%' : 'chưa đủ điều kiện');
   }
   var lastY = sim.years[sim.years.length-1];
+  var discount=Math.pow(1+state.infl/100,state.simYears);
   $('rEndW').textContent = fmtTr(lastY.end.total);
   $('rEndWS').textContent = 'gồm cả BĐS';
   $('debtKpis').hidden=(state.debts||[]).length===0;
-  $('rDebt').textContent=fmtTr(lastY.end.debt);
+  $('rDebt').textContent=fmtTr(lastY.end.debt/discount);
   $('rDebtS').textContent='dư nợ gốc và lãi chưa trả';
-  $('rNet').textContent=fmtTr(lastY.end.netWorth);
+  $('rNet').textContent=fmtTr(lastY.end.netWorth/discount);
   $('rNetS').textContent='tổng tài sản trừ dư nợ';
   $('rReal').textContent = fmtTr(lastY.real);
-  $('rRealS').textContent = 'đã chiết khấu lạm phát '+vnNumStr(state.infl)+'%/năm';
-  $('rLiq').textContent = fmtTr(lastY.end.liquid);
-  $('rLiqS').textContent = 'Sau rút sớm tiết kiệm, đã trừ phí quỹ, chưa gồm BĐS '+fmtTr(lastY.end.land);
-  function runOutAge(simX){ return simX.firstShort>=0 ? (ageAt(simX.firstShort)+' tuổi ('+ymToStr(simX.firstShort)+')') : 'không thiếu chi'; }
+  $('rRealS').textContent = 'Đã tính lạm phát '+vnNumStr(state.infl)+'%/năm';
+  $('rLiq').textContent = fmtTr(lastY.end.liquid/discount);
+  $('rLiqS').textContent = 'Sau phí quỹ và rút sớm tiết kiệm. Không gồm BĐS, chưa trừ dư nợ.';
+  function runOutAge(simX){ return simX.firstShort>=0 ? (ageAt(simX.firstShort)+' tuổi ('+ymToStr(simX.firstShort)+')') : 'Không thiếu tiền'; }
   $('rRunOut').textContent = runOutAge(sim);
-  $('rRunOutS').textContent = 'tháng đầu tiên chi không đủ tiền rút';
-  $('rShort').textContent = fmtTr(sim.shortfall);
-  $('rShortS').textContent = 'cộng các khoản đến hạn nhưng chưa trả được';
+  $('rRunOutS').textContent = sim.firstShort<0?'Đến '+ymToStr(NOW+state.simYears*12-1):'Tháng đầu tiên không đủ tiền chi';
+  $('rShort').textContent = fmtTr(sim.realShortfall);
+  $('rShortS').textContent = 'Đã quy đổi từng tháng theo lạm phát';
   $('rShortCard').hidden=sim.shortfall<=0;
   var c = $('concl');
-  if(sim.firstShort < 0){
-    /* F15 — tiêu chí thật là "không có tháng thiếu chi", không phải "còn tài sản"; NAV/thanh khoản vẫn ghi rõ số */
-    c.className = 'bigmsg ok';
-    c.textContent = '✓ Kịch bản hiện tại không có tháng nào thiếu chi'+(lastY.end.total<=0?' dù NAV cuối kỳ về 0':'')+'. Kiểm tra rủi ro để xem kết quả khi lợi suất thay đổi.';
-  } else {
-    c.className = 'bigmsg warn';
-    c.textContent = '⚠ Kịch bản hiện tại thiếu chi từ '+runOutAge(sim)+' — tổng chưa trả '+fmtTr(sim.shortfall)+'. Kết quả tài sản và nợ sau mốc này chỉ là giả định tiếp diễn; hãy điều chỉnh kế hoạch.';
-  }
+  var early=sim.firstEmergencySale>=0;
+  c.className='bigmsg '+(sim.firstShort>=0||early?'warn':'ok');
+  c.textContent=sim.firstShort>=0
+    ? 'Bắt đầu thiếu tiền lúc '+runOutAge(sim)+'. Kết quả sau đó giả định kế hoạch vẫn tiếp tục.'
+    : 'Kịch bản này đủ tiền chi tiêu đến '+ymToStr(NOW+state.simYears*12-1)+(lastY.end.total<=0?' và dùng hết tài sản.':'.');
+  if(early)c.textContent+=' Mô hình giả định bán ngay BĐS vào '+ymToStr(sim.firstEmergencySale)+' để bù thiếu.';
   /* U03 — cột Chi là KẾ HOẠCH (chưa trừ thiếu); tài sản/sự kiện chi tiết xem ở hai biểu đồ và bảng tháng. */
-  var h = '<thead><tr><th>Năm</th><th>Tuổi</th><th>Thu nhập/T</th><th>Lương hưu/T</th><th title="Chi thường xuyên KẾ HOẠCH (giá tương lai) — chưa trừ phần thiếu">Chi KH/T</th><th>Trả nợ/T</th><th>Thiếu</th><th>Thanh khoản</th><th>NAV</th><th>Dư nợ</th><th>Ròng</th><th>Thực</th><th>Việc trong năm</th></tr></thead><tbody>';
+  var h = '<thead><tr><th>Năm</th><th>Tuổi</th><th>Thu nhập/tháng</th><th>Lương hưu/tháng</th><th title="Chi thường xuyên KẾ HOẠCH (giá tương lai) — chưa trừ phần thiếu">Chi dự kiến/tháng</th><th>Trả nợ/tháng</th><th>Thiếu</th><th>Tiền rút được</th><th>Tổng tài sản</th><th>Dư nợ</th><th>Tài sản ròng</th><th title="Tổng tài sản quy về sức mua hôm nay">Giá hôm nay</th><th>Việc trong năm</th></tr></thead><tbody>';
   sim.years.forEach(function(y){
     var yearMonths=sim.months.filter(function(m){return m.year===y.year;});
     h += '<tr class="'+(y.short>0?'bad':'')+'"><td><button type="button" class="year-toggle" data-year="'+y.year+'" aria-expanded="false" aria-controls="year-detail-'+y.year+'" aria-label="Mở kế hoạch năm '+y.year+'"><span class="year-caret" aria-hidden="true">▸</span>'+y.year+'</button></td><td>'+y.age+'</td>'+
@@ -546,9 +545,7 @@ $('riskBtn').onclick = function(){
     seed = seed>>>0;
     var r;try{r=riskCheck(1000,true,seed);}catch(e){showSimulationError(e.message);return;}
     if(typeof profileNoteRiskRun==='function')profileNoteRiskRun(r, seed);
-    el.innerHTML = '<b>'+fmtNumVN(r.n,0)+' kịch bản mới (cổ phiếu và vàng dựa trên lịch sử):</b> thanh khoản cuối kỳ theo giá hiện tại — P10 <b style="color:#b45309">'+fmtTr(r.p10)+'</b> · P50 <b>'+fmtTr(r.p50)+'</b> · P90 <b style="color:#059669">'+fmtTr(r.p90)+'</b>'+
-      ' · <b style="color:'+(r.runOutRate>0?'#dc2626':'#059669')+'">'+pct(r.runOutRate)+' kịch bản cạn tiền</b>'+
-      (r.runOutRate > 0 ? ' — tuổi cạn trung vị <b>'+r.medianRunOutAge+'</b>, mức thiếu bq '+fmtTr(r.avgShortfall)+'/kịch bản' : ' — không kịch bản nào cạn tiền');
+    el.innerHTML=riskSummaryHtml(r);
     btn.disabled = false;
   }, 30);
 };

@@ -160,6 +160,10 @@ test('profile: kết quả rủi ro của engine cũ bị đánh dấu cũ, bả
   assert.equal(c.prRiskRunUsable(), null);
   // Kết quả v14 hiển thị kèm cảnh báo "nên chạy lại"; kết quả phiên bản hiện hành thì không
   const run14 = { at:'2026-10-12T00:00:00Z', modelVersion:c.MODEL_VERSION, strategyVersion:14, sig:c.prSigHash('sig-demo'), n:20, p10:1, p50:2, p90:3, runOutRate:0 };
+  c.prRiskRun = Object.assign({},run14,{strategyVersion:15});
+  assert.equal(c.prRiskRunUsable(),null);
+  c.prRenderRiskOut();
+  assert.ok(!elements.get('riskOut').innerHTML.includes('Trung vị'));
   c.prRiskRun = run14;
   c.prRenderRiskOut();
   assert.ok(elements.get('riskOut').innerHTML.includes('nên chạy lại'), 'kết quả v14 phải kèm cảnh báo chạy lại');

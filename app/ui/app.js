@@ -99,7 +99,7 @@ function refresh(){
   renderSampleBadge();
   var signature=stateSig(state);
   stateSignature=signature;
-  if(signature!==lastRiskSignature){$('riskOut').textContent='Cấu hình đã thay đổi — bấm Kiểm tra rủi ro để tính lại.';lastRiskSignature=signature;}
+  if(signature!==lastRiskSignature){$('riskOut').textContent=typeof prRiskRun!=='undefined'&&prRiskRun?'Dữ liệu đã thay đổi. Hãy kiểm tra lại.':'';lastRiskSignature=signature;}
   $('migrationNotice').textContent=migrationMessages.join(' ');
   var s = bhxhSummary();
   renderTab1(s);

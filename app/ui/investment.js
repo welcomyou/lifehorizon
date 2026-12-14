@@ -49,11 +49,13 @@ function renderSeriesChart(boxId, key, title, color){
   var sigmaTip='Mức biến động mục tiêu: '+fmtNumVN(meta.sigma*100,4)+'% (năm hóa từ lợi suất log tháng). '+
     (key==='land'?'Biên kịch bản có thể làm giảm biến động thực tế.':
       'Mức dao động bị giới hạn theo dữ liệu tham chiếu nên có thể thấp hơn mức nhập.');
-  var s = '<div class="top"><b>'+title+'</b><span class="badge" id="badge-'+key+'">CAGR '+pct(cagrYearly(arr))+'</span>'+
+  var s = '<div class="top"><b>'+title+'</b><span class="badge" id="badge-'+key+'">Kịch bản này '+pct(cagrYearly(arr))+'</span>'+
     '<span class="badge live" id="live-'+key+'">kéo để chỉnh</span>'+
-    '<label title="'+esc(cagrTip)+'">CAGR %<input type="text" inputmode="decimal" class="num" data-sm="cagr" data-key="'+key+'" value="'+vnNumStr(cPct)+'"></label>'+
-    '<label title="'+esc(sigmaTip)+'">σ %<input type="text" inputmode="decimal" class="num" data-sm="sigma" data-key="'+key+'" value="'+vnNumStr(sPct)+'"></label>'+
-    '<button type="button" class="btn mini ghost" data-rg="'+key+'" title="Thay đường lợi suất tài sản này bằng kịch bản tháng mới với CAGR mục tiêu">⟳ Sinh chuỗi</button></div>';
+    '<label title="'+esc(cagrTip)+'">Tăng trưởng kỳ vọng (%/năm)<input type="text" inputmode="decimal" class="num" data-sm="cagr" data-key="'+key+'" value="'+vnNumStr(cPct)+'"></label>'+
+    '<label title="'+esc(sigmaTip)+'">Độ biến động (%/năm)<input type="text" inputmode="decimal" class="num" data-sm="sigma" data-key="'+key+'" value="'+vnNumStr(sPct)+'"></label>'+
+    '<button type="button" class="btn mini ghost" data-rg="'+key+'" title="Tạo lại biểu đồ theo mức tăng trưởng kỳ vọng">⟳ Tạo kịch bản mới</button></div>';
+  var limit=marketSigmaLimit(key);
+  if(meta.sigma>limit)s+='<div class="hint" style="color:#92400e">Độ biến động được giới hạn ở '+fmtNumVN(limit*100,2)+'%/năm. Nhập cao hơn cũng không làm tăng biến động.</div>';
   s += '<div class="svgbox"><svg id="svg-'+key+'" viewBox="0 0 '+W+' '+H+'">';
   s += '<rect x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(H-T-B)+'" fill="#f8fafc"/>';
   /* Lưới ngang mờ đi theo TRỤC PHẢI (chỉ số tích luỹ — số tuyệt đối, mỗi vạch ×2 tùy mức tăng giảm,
@@ -88,7 +90,7 @@ function renderSeriesChart(boxId, key, title, color){
   });
   var rb = box.querySelector('[data-rg]');
   if(rb) rb.onclick = function(){
-    if(!Number.isInteger(state.simYears)||state.simYears<1||state.simYears>100||meta.cagr<-.65||meta.cagr>.8||meta.sigma<0||meta.sigma>.8){showSimulationError('Sửa số năm và tham số CAGR/σ trước khi sinh chuỗi.');return;}
+    if(!Number.isInteger(state.simYears)||state.simYears<1||state.simYears>100||meta.cagr<-.65||meta.cagr>.8||meta.sigma<0||meta.sigma>.8){showSimulationError('Kiểm tra số năm, tăng trưởng và độ biến động.');return;}
     regenerateSeries(key,true);refresh();
   };
   var svg = box.querySelector('svg');
@@ -147,7 +149,7 @@ function renderSeriesChart(boxId, key, title, color){
     var bp2 = svg.querySelector('#bars-'+key); if(bp2){ var bd2=''; for(var jb2=0;jb2<nY;jb2++){ bd2 += (jb2?' L':'M')+Xy(jb2).toFixed(1)+','+Y(yearRet(jb2)).toFixed(1); } bp2.setAttribute('d', bd2); }
     recomputeIdx();
     var pth = svg.querySelector('#idx-'+key); if(pth) pth.setAttribute('d', idxPath());
-    var b = $('badge-'+key); if(b) b.textContent = 'CAGR '+pct(cagrYearly(arr));
+    var b = $('badge-'+key); if(b) b.textContent = 'Kịch bản này '+pct(cagrYearly(arr));
     var lv = $('live-'+key); if(lv) lv.textContent = 'năm '+dragging+': '+(r*100).toFixed(1).replace('.',',')+'%';
   });
   svg.addEventListener('pointerleave', function(){
@@ -165,7 +167,6 @@ function renderSeriesChart(boxId, key, title, color){
     var c = svg.querySelector('circle[data-y="'+lastIdx+'"]'); if(c) c.setAttribute('r','5');
     var lv = $('live-'+key); if(lv) lv.textContent = 'kéo để chỉnh';
     // Trì hoãn vẽ lại khỏi chuỗi pointerup: tránh phá huỷ phần tử đang giữ pointer capture
-    state.seriesMeta[key].cagr=annualCAGR(arr);
     setTimeout(function(){ refresh(); }, 0);
   }
   svg.addEventListener('pointerup', endDrag);
@@ -193,7 +194,7 @@ function renderDebtRateChart(){
   var s='<div class="top"><b>Lãi vay thả nổi (%/năm)</b><span class="badge live" id="debtRateLive">Kéo điểm năm để chỉnh</span>'+
     '<label title="Mức lãi trung tâm để sinh kịch bản; không tự đổi đường đang có">Mức trung tâm %<input type="text" inputmode="decimal" class="num" data-debt-gen="center" value="'+vnNumStr(cfg.center)+'"></label>'+
     '<label title="Mức lãi mỗi năm dao động tối đa quanh mức trung tâm, tính bằng điểm phần trăm">Dao động ± điểm %<input type="text" inputmode="decimal" class="num" data-debt-gen="swing" value="'+vnNumStr(cfg.swing)+'"></label>'+
-    '<button type="button" class="btn mini ghost" data-debt-generate title="Sinh mức lãi thả nổi mới cho từng năm mô phỏng">⟳ Sinh chuỗi</button></div>'+
+    '<button type="button" class="btn mini ghost" data-debt-generate title="Sinh mức lãi thả nổi mới cho từng năm mô phỏng">⟳ Tạo kịch bản mới</button></div>'+
     '<div class="svgbox"><svg viewBox="0 0 '+W+' '+H+'" aria-label="Kịch bản lãi vay thả nổi theo năm">';
   for(var g=0;g<=4;g++){
     var val=top*g/4,y=Y(val);

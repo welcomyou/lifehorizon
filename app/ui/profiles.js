@@ -203,7 +203,7 @@ function prRenderBar(){
   /* Thanh nằm TRÊN NỀN XANH header (đợt 10): chỉ dùng màu sáng — .ps-saved/.ps-dirty/.ps-err */
   var html = '';
   if(!prService){
-    html = '<span class="ps-saved">💾 Dữ liệu tự lưu trong trình duyệt</span> — bấm <b>Quản lý</b> để Nhập/Xuất file JSON (sao lưu hoặc chuyển máy).' +
+    html = '<span class="ps-saved">Tự lưu trong trình duyệt.</span> Vào <b>Quản lý</b> để sao lưu hoặc chuyển máy.' +
       (prOfflineImported ? ' Đã nhập hồ sơ <b>'+esc(prOfflineImported)+'</b> từ file vào phiên làm việc.' : '');
   } else {
     if(prLastSaveError) html += '<span class="ps-err">⚠ Không lưu được: '+esc(prLastSaveError)+'</span> · ';
@@ -283,14 +283,12 @@ function prOpenByFile(file){
 /* ===== Khôi phục hiển thị kết quả kiểm tra rủi ro lưu kèm hồ sơ ===== */
 function prRenderRiskOut(){
   var el = $('riskOut'); if(!el) return;
-  if(!prRiskRun){ el.textContent = 'Chưa có kết quả kiểm tra rủi ro cho hồ sơ này — bấm nút để chạy.'; return; }
-  var r = prRiskRun, stale = r.modelVersion !== MODEL_VERSION || !prRiskRunUsable();
-  el.innerHTML = '<b>'+fmtNumVN(r.n,0)+' kịch bản (lần chạy lưu lúc '+prTime(r.at)+(stale
-    ? ' — cấu hình hoặc mô hình đã đổi so với lần chạy (mô hình v'+r.modelVersion+') — nên chạy lại'
-    : '')+'):</b> thanh khoản cuối kỳ theo giá hiện tại — P10 <b style="color:#b45309">'+fmtTr(r.p10)+
-    '</b> · P50 <b>'+fmtTr(r.p50)+'</b> · P90 <b style="color:#059669">'+fmtTr(r.p90)+'</b>'+
-    ' · <b style="color:'+(r.runOutRate>0?'#dc2626':'#059669')+'">'+pct(r.runOutRate)+' kịch bản cạn tiền</b>'+
-    (r.runOutRate > 0 ? ' — tuổi cạn trung vị <b>'+r.medianRunOutAge+'</b>, mức thiếu bq '+fmtTr(r.avgShortfall)+'/kịch bản' : ' — không kịch bản nào cạn tiền');
+  if(!prRiskRun){ el.textContent=''; return; }
+  if(!prRiskRunUsable()){
+    el.innerHTML='Dữ liệu hoặc cách tính đã thay đổi. Bạn nên chạy lại để cập nhật kết quả.';
+    return;
+  }
+  el.innerHTML=riskSummaryHtml(prRiskRun)+'<div class="hint">Lần kiểm tra gần nhất '+esc(prTime(prRiskRun.at))+'</div>';
 }
 
 /* ===== Lưu / Lưu thành bản mới / xung đột ===== */

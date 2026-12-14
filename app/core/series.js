@@ -1,7 +1,7 @@
 'use strict';
 /* [core/series.js] Cầu nối model ↔ state + kiểm tra rủi ro.
    QUYỀN GHI state (nơi duy nhất ngoài persist.js): state.series, state.seriesV,
-   state.seriesMeta[key].cagr (đồng bộ lại khi đổi kỳ), state.seriesSeeds (regenerateSeries).
+   state.seriesSeeds (regenerateSeries).
    ĐỌC: state.simYears/scenarioSeed/seriesSeeds/seriesMeta/infl/birthYear. riskCheck chạy runSim
    với bộ đoạn lịch sử mới mỗi kịch bản và seed mới mỗi lượt — không ép CAGR, không đổi state. */
 function ensureSeries(){
@@ -12,17 +12,32 @@ function ensureSeries(){
     if(!isFinite(meta.cagr)||meta.cagr<-.65||meta.cagr>.8||!isFinite(meta.sigma)||meta.sigma<0||meta.sigma>.8) return;
     if(!arr.length) state.series[key]=generateMonthly(key,meta,state.simYears,state.seriesSeeds[key],world,true);
     else if(arr.length!==count){
-      var added=generateMonthly(key,meta,state.simYears,state.seriesSeeds[key],world,false);
-      state.series[key]=arr.slice(0,count).concat(added.slice(arr.length,count));
-      // Retain the existing path when the horizon changes; risk scenarios use its new center.
-      meta.cagr=Math.max(-.65,Math.min(.8,annualCAGR(state.series[key])));
+      // Preserve hidden months, including hand edits, across resizing and profile reloads.
+      var full=arr.concat((state.series.tail||{})[key]||[]);
+      if(full.length<count){
+        var added=generateMonthly(key,meta,state.simYears,state.seriesSeeds[key],world,false);
+        full=full.concat(added.slice(full.length));
+      }
+      state.series[key]=full.slice(0,count);
+      saveSeriesTail(key,full.slice(count));
     }
   });
   state.seriesV=MODEL_VERSION;
 }
+function saveSeriesTail(key,tail){
+  var series=state.series;
+  if(tail.length){
+    if(!series.tail)series.tail={};
+    series.tail[key]=tail;
+  }else if(series.tail){
+    delete series.tail[key];
+    if(!Object.keys(series.tail).length)delete series.tail;
+  }
+}
 function regenerateSeries(key, newSeed){
   if(newSeed) state.seriesSeeds[key]=Math.floor(Math.random()*0x7fffffff);
   state.series[key]=generateMonthly(key,state.seriesMeta[key],state.simYears,state.seriesSeeds[key],makeWorld(state.scenarioSeed,state.simYears),true);
+  saveSeriesTail(key,[]);
 }
 function riskScenarioSeries(metas, years, seed, index){
   var marketSeed=(770900+seed+index*7)>>>0;
@@ -49,9 +64,9 @@ function riskCheck(nRuns,withBhxh,seed){
     var sr=riskScenarioSeries(state.seriesMeta,state.simYears,seed,i);
     var sim=runSim(withBhxh,{series:sr,compact:true}), last=sim.years[sim.years.length-1];
     liq.push(last.end.liquid/disc);
-    if(sim.firstShort>=0){ ages.push(Math.floor(sim.firstShort/12)-state.birthYear); shortTot+=sim.shortfall; }
+    if(sim.firstShort>=0){ ages.push(Math.floor(sim.firstShort/12)-state.birthYear); shortTot+=sim.realShortfall; }
   }
   liq.sort(function(a,b){return a-b;}); ages.sort(function(a,b){return a-b;});
   function quantile(p){var x=p*(liq.length-1), i=Math.floor(x);return liq[i]+(liq[Math.min(i+1,liq.length-1)]-liq[i])*(x-i);}
-  return {n:nRuns,p10:quantile(.1),p50:quantile(.5),p90:quantile(.9),runOutRate:ages.length/nRuns,medianRunOutAge:ages.length?ages[Math.floor((ages.length-1)/2)]:null,avgShortfall:shortTot/Math.max(1,ages.length)};
+  return {n:nRuns,p10:quantile(.1),p50:quantile(.5),p90:quantile(.9),runOutRate:ages.length/nRuns,medianRunOutAge:ages.length?(ages[Math.floor((ages.length-1)/2)]+ages[Math.floor(ages.length/2)])/2:null,avgShortfall:shortTot/Math.max(1,ages.length)};
 }

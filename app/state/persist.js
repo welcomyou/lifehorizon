@@ -214,6 +214,7 @@ function migrateState(saved){
   /* F03 — kiểm tra TỪNG chuỗi độc lập: chuỗi hỏng (không phải mảng số hợp lệ) chỉ reset chính nó,
      hai chuỗi tốt giữ nguyên đường đã lưu. Raw gốc được loadState sao dự phòng trước khi sửa. */
   if(typeof result.series!=='object'||!result.series||Array.isArray(result.series))result.series={};
+  result.series=Object.assign({},result.series);
   var seriesBroken=[];
   SERIES_KEYS.forEach(function(k){
     var v=result.series[k];
@@ -222,14 +223,14 @@ function migrateState(saved){
     }
   });
   if(seriesBroken.length)migrationMessages.push('Chuỗi lợi suất '+seriesBroken.map(function(k){return {gold:'vàng',cp:'cổ phiếu',land:'BĐS'}[k]||k;}).join(', ')+' không đọc được — đã sinh lại riêng chuỗi đó (trạng thái sao lưu bản gốc được loadState báo riêng).');
+  // Only restore hidden months that belong to a valid path within the 100-year horizon.
+  var tail=result.series.tail;
+  delete result.series.tail;
   SERIES_KEYS.forEach(function(k){
-    var a=result.series[k],meta=result.seriesMeta[k];
-    if(a.length&&a.length%12===0&&a.every(function(r){return finiteNumber(r)&&r>-1;})&&finiteNumber(meta.cagr)&&meta.cagr>=-.65&&meta.cagr<=.8){
-      var actual=annualCAGR(a);
-      if(actual>=-.65-1e-10&&actual<=.8+1e-10&&Math.abs(meta.cagr-actual)>1e-9){
-        meta.cagr=Math.max(-.65,Math.min(.8,actual));
-        migrationMessages.push('CAGR '+({gold:'vàng',cp:'cổ phiếu',land:'BĐS'}[k])+' đã đồng bộ với đường lợi suất đã lưu; nhập CAGR mới ở Tab 6 nếu muốn tạo lại đường.');
-      }
+    var a=tail&&tail[k], visible=result.series[k].length;
+    if(visible&&Array.isArray(a)&&a.length&&visible+a.length<=1200&&a.every(function(r){return finiteNumber(r)&&r>-1;})){
+      if(!result.series.tail)result.series.tail={};
+      result.series.tail[k]=a;
     }
   });
   return result;

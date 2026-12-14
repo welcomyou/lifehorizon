@@ -433,7 +433,71 @@ test('risk draws a fresh fallback seed when crypto is unavailable',()=>{
 });
 test('migration preserves every saved monthly path and property value, converts the plan, drops legacy fields',()=>{let c=fresh(1);let old=JSON.parse(JSON.stringify(c.state));delete old.schemaVersion;old.seriesV=1;old.series={gold:Array(12).fill(.001),cp:Array(12).fill(.002),land:Array(12).fill(.003)};old.allocRetire={land:80,tk:20};old.landPlots=[{label:'old',area:40,price:1e7,holdYears:2}];let s=c.migrateState(old);near(s.series.cp[0],.002);near(s.series.land[0],.003);assert.equal('allocRetire' in s,false);assert.equal(s.investmentPlan.stages.length,1);near(s.landPlots[0].total,400e6);assert.ok(s.landPlots[0].id);assert.equal(s.landPlots[0].saleYear,2027);});
 test('default 40-year simulation has 480 finite monthly NAVs',()=>{let c=context(),s=c.runSim(true);assert.equal(s.months.length,480);s.months.forEach(m=>assert.ok(Number.isFinite(m.total)));});
-test('migration aligns stale CAGR parameter with preserved monthly path',()=>{let c=fresh(1),saved=JSON.parse(JSON.stringify(c.state));saved.series.cp.fill(1.09**(1/12)-1);saved.seriesMeta.cp.cagr=.2;let s=c.migrateState(saved);near(s.seriesMeta.cp.cagr,.09,1e-12);near(s.series.cp[0],saved.series.cp[0],1e-12);});
+test('expected growth survives an edited path, resizing and reload',()=>{
+  const c=context(),s=c.state;
+  c.ensureSeries();
+  const expected=JSON.stringify(s.seriesMeta);
+  s.series.cp[0]=-.45;
+  for(const years of [10,40]){
+    s.simYears=years;
+    c.ensureSeries();
+    assert.equal(s.series.cp.length,years*12);
+    assert.equal(s.series.cp[0],-.45);
+    assert.equal(JSON.stringify(s.seriesMeta),expected);
+    const loaded=c.migrateState(JSON.parse(JSON.stringify(s)));
+    assert.equal(JSON.stringify(loaded.seriesMeta),expected);
+    assert.equal(loaded.series.cp[0],-.45);
+  }
+});
+test('restore hidden months after reload and discard them only for a regenerated asset',()=>{
+  const c=context();c.ensureSeries();
+  c.state.series.cp[400]=-.39;
+  const original=JSON.stringify(c.state.series);
+  c.state.simYears=10;c.ensureSeries();
+  const copy=JSON.parse(JSON.stringify(c.state));
+  c.state=c.migrateState(copy);
+  c.state.simYears=40;c.ensureSeries();
+  assert.equal(JSON.stringify(c.state.series),original);
+  c.state.simYears=10;c.ensureSeries();
+  c.regenerateSeries('cp',false);
+  assert.equal(c.state.series.tail.cp,undefined);
+  assert.equal(c.state.series.tail.gold.length,360);
+});
+test('market volatility warning threshold matches the actual cap',()=>{
+  const c=context();
+  for(const k of ['cp','gold']){
+    const limit=c.marketSigmaLimit(k);
+    const path=sigma=>c.generateMonthly(k,{cagr:.07,sigma},3,123,null,false);
+    assert.ok(limit>.15&&limit<.25);
+    assert.deepEqual(path(.6),path(limit));
+    assert.notDeepEqual(path(.1),path(limit));
+  }
+  assert.equal(c.marketSigmaLimit('land'),Infinity);
+});
+test('shortages are discounted at each month end even in compact runs',()=>{
+  const c=fresh(2),s=c.state;
+  s.infl=12;s.milestones[0].monthly=1e6;
+  const sim=c.runSim(false);
+  const expected=sim.months.reduce((v,m,i)=>v+m.short/1.12**((i+1)/12),0);
+  assert.ok(expected>0&&expected<sim.shortfall);
+  near(sim.realShortfall,expected);
+  near(c.riskCheck(3,false,123).avgShortfall,expected);
+});
+test('risk median uses both middle ages and averages only affected runs',()=>{
+  const c=fresh(2);
+  const ages=[62,64,null];
+  c.runSim=()=>{const a=ages.shift();return {years:[{end:{liquid:1}}],firstShort:a?(c.state.birthYear+a)*12:-1,realShortfall:a||0};};
+  const r=c.riskCheck(3,false,1);
+  near(r.runOutRate,2/3);near(r.medianRunOutAge,63);near(r.avgShortfall,63);
+});
+test('an immediate sale to cover a deficit is distinct from a planned sale',()=>{
+  const c=fresh(1),s=c.state;
+  s.landPlots=[plot()];s.milestones[0].monthly=1e7;
+  assert.equal(c.runSim(false).firstEmergencySale,c.NOW);
+  s.milestones[0].monthly=0;s.landPlots[0].saleYear=2026;
+  const planned=c.runSim(false);
+  assert.ok(planned.landSold>0);assert.equal(planned.firstEmergencySale,-1);
+});
 test('migration converts legacy followInfl income phase to growth = infl (đợt 11 bỏ checkbox)',()=>{let c=fresh(1);let old=JSON.parse(JSON.stringify(c.state));old.infl=5;old.incomePeriods=[{fromY:2027,toY:null,amount:10000000,growth:0,followInfl:true,alloc:{mmf:0,tk:40,tp:30,cp:20,gold:10}},{fromY:2030,toY:2035,amount:20000000,growth:6,followInfl:false}];let s=c.migrateState(old);assert.equal('followInfl' in s.incomePeriods[0],false);near(s.incomePeriods[0].growth,5);assert.equal('followInfl' in s.incomePeriods[1],false);near(s.incomePeriods[1].growth,6);});
 test('BHXH summary does not mutate saved inputs or invalidate risk signature',()=>{let c=context(),before=JSON.stringify(c.state);c.bhxhSummary();assert.equal(JSON.stringify(c.state),before);});
 test('pension month 0 rejected instead of silently becoming January',()=>{let c=fresh(1);c.state.pensionSimple.startMonth=0;assert.ok(c.validateErrors().length);assert.throws(()=>c.runSim(true));});

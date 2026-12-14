@@ -252,3 +252,13 @@ function seedMoneyGood(root){
     if(!isNaN(v)) el.dataset.good = String(v);
   });
 }
+
+// Dùng chung cho lần chạy mới và kết quả lưu trong hồ sơ.
+function riskSummaryHtml(r){
+  var count=Math.round(r.runOutRate*r.n);
+  var text='<b>'+fmtNumVN(count,0)+' / '+fmtNumVN(r.n,0)+' kịch bản thiếu tiền ('+pct(r.runOutRate)+')</b>';
+  if(count)text+='<br>Trong nhóm thiếu tiền, mức thiếu trung bình là '+fmtTr(r.avgShortfall)+
+    ' theo giá hôm nay. Tuổi bắt đầu thiếu tiền (trung vị) là '+vnNumStr(Number(r.medianRunOutAge))+'.';
+  return text+'<br>Tiền rút được cuối kỳ theo giá hôm nay (không gồm BĐS, chưa trừ nợ)'+
+    '<br>Mức thấp <b>'+fmtTr(r.p10)+'</b> · Trung vị <b>'+fmtTr(r.p50)+'</b> · Mức cao <b>'+fmtTr(r.p90)+'</b>';
+}
