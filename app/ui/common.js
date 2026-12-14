@@ -270,17 +270,17 @@ function riskSummaryHtml(r){
   var html='<div class="risk-lead"><strong>Đến '+age(ageAt(NOW+state.simYears*12-1))+'</strong>'+
     row('Tài sản tăng hoặc chưa có xu hướng giảm rõ',pct((n-d.affected-d.declining)/n))+
     row('Tài sản giảm dần nhưng vẫn đủ chi',pct(d.declining/n))+
-    row('Cạn tiền chi tiêu',pct(d.affected/n))+'</div>';
+    row('Đã cạn tiền chi tiêu từ trước',pct(d.affected/n))+'</div>';
   if(d.declining||d.affected){
     html+='<h4>Độ tuổi trung bình</h4>';
-    if(d.declining)html+=row('Nhóm giảm dần · bắt đầu giảm',age(d.declineAge));
-    if(d.affected)html+=row('Nhóm cạn tiền · tài sản bắt đầu giảm',age(d.beforeGapAge))+
-      row('Nhóm cạn tiền · hết tiền chi tiêu',age(d.emptyAge));
+    if(d.declining)html+=row('Nhóm giảm dần · Trung bình tuổi mà tài sản bắt đầu giảm',age(d.declineAge));
+    if(d.affected)html+=row('Nhóm cạn tiền · Trung bình tuổi mà tài sản bắt đầu giảm',age(d.beforeGapAge))+
+      row('Nhóm cạn tiền · Trung bình tuổi cạn tiền chi tiêu',age(d.emptyAge));
   }
   html+='<h4>Cần dành thêm bao nhiêu ngay hôm nay?</h4>'+
-    row('Đủ chi và tránh xu hướng giảm · trung bình',money(d.reserveMean))+
-    row('Đủ chi trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.cashMax))+
-    row('Đủ chi và tránh xu hướng giảm trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.reserveMax));
+    row('Không cạn tiền và tránh xu hướng giảm · Trung bình cần thêm',money(d.reserveMean))+
+    row('Đảm bảo không cạn tiền trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.cashMax))+
+    row('Tài sản duy trì hoặc tăng vào cuối kỳ trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.reserveMax));
   if(d.limitingTrend&&d.reserveMax>2*d.cashMax){
     html+='<div class="hint">Mức cuối cao vì có kịch bản tài sản ròng bình quân giảm từ '+
       fmtTr(d.limitingTrend[0])+' xuống '+fmtTr(d.limitingTrend[1])+' trong '+Math.min(3,state.simYears)+' năm cuối.</div>';
