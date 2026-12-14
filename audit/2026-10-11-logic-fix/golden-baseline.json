@@ -17001,21 +17001,20 @@
    "avgLongest": 0,
    "retire": 24360,
    "riskSale": true,
-   "declining": 2,
+   "declining": 1,
+   "rising": 14,
+   "steady": 5,
    "declineAge": 68,
    "beforeGapAge": null,
    "onsetCounts": [
-    2,
+    1,
     0
    ],
    "emptyAge": null,
    "cashMax": 0,
-   "reserveMax": 43652116790,
-   "reserveMean": 2380156440.3,
-   "limitingTrend": [
-    9414576772.884964,
-    7788110787.60889
-   ]
+   "reserveMax": 3710639989,
+   "reserveMean": 185531999.45,
+   "limitingLoss": 146853817.33652726
   },
   "n": 20,
   "p10": 7683763036.005904,

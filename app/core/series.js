@@ -49,18 +49,27 @@ function riskScenarioSeries(metas, years, seed, index){
     land:generateMonthly('land',metas.land,years,landSeed,makeWorld(marketSeed,years),false)
   };
 }
-// Real net worth. Three equal blocks (12 months each for horizons >= 3 years).
-function trendWindows(path,tolerance){
-  var n=path.length,w=Math.min(12,Math.floor(n/3));
-  function mean(end,len){
-    var sum=0;
-    for(var j=end-len;j<end;j++)sum+=path[j];
-    return sum/len;
+// OLS slope in real VND/year. Mean absolute net worth keeps the scale positive
+// even when a path crosses zero. Center time to eliminate the intercept.
+function trendFit(path,limit){
+  var n=Math.min(path.length,limit),xy=0,xx=0,scale=0;
+  for(var i=0;i<n;i++){
+    var x=i-(n-1)/2,y=path[path.length-n+i];
+    xy+=x*y;
+    xx+=x*x;
+    scale+=Math.abs(y);
   }
-  var a=mean(n-2*w,w),b=mean(n-w,w),c=mean(n,w);
-  if(tolerance==null)tolerance=Math.abs(a)*.02;
-  var falling=a>b+1&&b>c+1&&a-c>tolerance&&mean(n-w/2,w/2)>mean(n,w/2)+1;
-  return {falling:falling,change:c-b,tolerance:tolerance,first:a,last:c};
+  return {annual:xx?12*xy/xx:0,scale:n?scale/n:0};
+}
+function trendWindows(path,tolerance){
+  var long=trendFit(path,60),recent=trendFit(path,12);
+  var band=tolerance||{long:long.scale*.01,recent:recent.scale*.01};
+  // A material reversal in the last year means the direction is uncertain.
+  function direction(slope,threshold){
+    return Math.abs(slope)<=threshold*(1+1e-10)?0:Math.sign(slope);
+  }
+  var a=direction(long.annual,band.long),b=direction(recent.annual,band.recent);
+  return {falling:a<0&&b<=0,rising:a>0&&b>=0,change:long.annual,tolerance:band};
 }
 // Locate the last peak of the smoothed path leading into the decline or first gap.
 function declineStart(path,end){
@@ -103,7 +112,7 @@ function reservePlan(trace,factors){
   if(t.falling){
     if(factors.change<=1e-12)amount=null;
     else{
-      // A positive real yield improves every comparison. Bracket at a flat final block,
+      // A positive real yield improves every comparison. Bracket at a flat regression line,
       // then find the smallest whole-dong reserve that clears the trend test.
       var lo=amount,hi=amount+Math.ceil(-t.change/factors.change);
       if(!Number.isSafeInteger(hi)||check(hi).falling)amount=null;
@@ -132,7 +141,7 @@ function riskCheck(nRuns,withBhxh,seed){
   seed=seed>>>0;
   var liq=[], ages=[], shortTot=0, disc=Math.pow(1+state.infl/100,state.simYears);
   var ratios=0,durations=0,runs=0,retire;
-  var factors=reserveFactors(state.simYears*12),plans=[],declining=0;
+  var factors=reserveFactors(state.simYears*12),plans=[],declining=0,rising=0;
   var onset=[0,0],observed=[0,0],outAge=0;
   var riskSale=state.riskSellEarly!==false;
   var d={soldToCover:0,soldAndShort:0,soon:0,beforeRetire:0,earlyRetire:0,later:0};
@@ -142,7 +151,9 @@ function riskCheck(nRuns,withBhxh,seed){
     var sim=runSim(withBhxh,options), last=sim.years[sim.years.length-1];
     var path=trace.map(function(m){return m.net;});
     var failed=sim.firstShort>=0,group=failed?1:0;
-    if(failed||trendWindows(path).falling){
+    var trend=trendWindows(path);
+    if(!failed&&trend.rising)rising++;
+    if(failed||trend.falling){
       if(!failed)declining++;
       else outAge+=ageAt(sim.firstShort);
       var start=declineStart(path,failed?sim.firstShort-NOW+1:path.length);
@@ -181,6 +192,8 @@ function riskCheck(nRuns,withBhxh,seed){
   d.retire=retire;
   d.riskSale=riskSale;
   d.declining=declining;
+  d.rising=rising;
+  d.steady=nRuns-ages.length-declining-rising;
   d.declineAge=meanAge(onset[0],observed[0]);
   d.beforeGapAge=meanAge(onset[1],observed[1]);
   d.onsetCounts=observed;
@@ -192,7 +205,7 @@ function riskCheck(nRuns,withBhxh,seed){
     else if(d.reserveMax!=null){
       if(p.amount>d.reserveMax){
         d.reserveMax=p.amount;
-        d.limitingTrend=p.original.falling?[p.original.first,p.original.last]:null;
+        d.limitingLoss=p.original.falling?-p.original.change:null;
       }
       d.reserveMean+=p.amount/nRuns;
     }

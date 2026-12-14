@@ -256,7 +256,7 @@ function seedMoneyGood(root){
 // Dùng chung cho lần chạy mới và kết quả lưu trong hồ sơ.
 function riskSummaryHtml(r){
   var d=r.detail,n=Number(r.n);
-  if(!d||!Number.isInteger(d.declining))return 'Cách tính đã đổi. Hãy chạy lại để xem kết quả.';
+  if(!d||!Number.isInteger(d.rising)||!Number.isInteger(d.steady))return 'Cách tính đã đổi. Hãy chạy lại để xem kết quả.';
   function row(label,value){
     return '<div class="risk-row"><span>'+label+'</span><b>'+value+'</b></div>';
   }
@@ -268,7 +268,8 @@ function riskSummaryHtml(r){
     return '<span title="'+fmtMoney(Math.ceil(x))+' đ">'+fmtNumVN(Math.ceil(x*100/unit)/100,2)+(unit===1e9?' tỷ đ':' triệu đ')+'</span>';
   }
   var html='<div class="risk-lead"><strong>Đến '+age(ageAt(NOW+state.simYears*12-1))+'</strong>'+
-    row('Tài sản tăng hoặc chưa có xu hướng giảm rõ',pct((n-d.affected-d.declining)/n))+
+    row('Tài sản tăng',pct(d.rising/n))+
+    row('Tài sản đi ngang hoặc chưa rõ xu hướng',pct(d.steady/n))+
     row('Tài sản giảm dần nhưng vẫn đủ chi',pct(d.declining/n))+
     row('Đã cạn tiền chi tiêu từ trước',pct(d.affected/n))+'</div>';
   if(d.declining||d.affected){
@@ -277,13 +278,19 @@ function riskSummaryHtml(r){
     if(d.affected)html+=row('Nhóm cạn tiền · Trung bình tuổi mà tài sản bắt đầu giảm',age(d.beforeGapAge))+
       row('Nhóm cạn tiền · Trung bình tuổi cạn tiền chi tiêu',age(d.emptyAge));
   }
+  if(d.onsetCounts){
+    var notes=[];
+    if(d.onsetCounts[0]<d.declining)notes.push(d.onsetCounts[0]+'/'+d.declining+' trường hợp giảm dần');
+    if(d.onsetCounts[1]<d.affected)notes.push(d.onsetCounts[1]+'/'+d.affected+' trường hợp cạn tiền');
+    if(notes.length)html+='<div class="hint">Xác định được tuổi bắt đầu giảm ở '+esc(notes.join(' và '))+'.</div>';
+  }
   html+='<h4>Cần dành thêm bao nhiêu ngay hôm nay?</h4>'+
     row('Không cạn tiền và tránh xu hướng giảm · Trung bình cần thêm',money(d.reserveMean))+
     row('Đảm bảo không cạn tiền trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.cashMax))+
     row('Tài sản duy trì hoặc tăng vào cuối kỳ trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.reserveMax));
-  if(d.limitingTrend&&d.reserveMax>2*d.cashMax){
-    html+='<div class="hint">Mức cuối cao vì có kịch bản tài sản ròng bình quân giảm từ '+
-      fmtTr(d.limitingTrend[0])+' xuống '+fmtTr(d.limitingTrend[1])+' trong '+Math.min(3,state.simYears)+' năm cuối.</div>';
+  if(d.limitingLoss&&d.reserveMax>2*d.cashMax){
+    html+='<div class="hint">Mức cuối cao vì có kịch bản tài sản ròng giảm ước tính '+
+      fmtTr(d.limitingLoss)+'/năm trong '+Math.min(5,state.simYears)+' năm cuối.</div>';
   }
   if(d.reserveMax==null)html+='<div class="hint">Chưa thể bù xu hướng giảm bằng quỹ dự phòng với lãi suất này.</div>';
   html+='<div class="hint">Quỹ riêng hưởng lãi '+vnNumStr(state.rates.tk)+'%/năm. Kết quả chỉ áp dụng cho các kịch bản vừa chạy.</div>';

@@ -163,8 +163,9 @@
   .risk-sale input{width:auto;margin:0;}
   .risk-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:5px 0;}
   #riskOut .risk-lead .risk-row:nth-of-type(1) b{color:#047857;}
-  #riskOut .risk-lead .risk-row:nth-of-type(2) b{color:#a14d06;}
-  #riskOut .risk-lead .risk-row:nth-of-type(3) b{color:#b91c1c;}
+  #riskOut .risk-lead .risk-row:nth-of-type(2) b{color:#1d4ed8;}
+  #riskOut .risk-lead .risk-row:nth-of-type(3) b{color:#a14d06;}
+  #riskOut .risk-lead .risk-row:nth-of-type(4) b{color:#b91c1c;}
   .risk-row b{white-space:nowrap;font-variant-numeric:tabular-nums;}
   #riskOut h4{margin:10px 0 4px;}
   @media(max-width:480px){.risk-row{font-size:13px;flex-wrap:wrap;gap:2px 10px;}}
@@ -810,8 +811,10 @@
     <details class="hint"><summary>Cách tính</summary>
       <p>Chỉ bán sớm BĐS được phép bán ở Tab 2. Dự báo 6 tháng dựa trên thu chi đã biết và giá hiện tại. Bỏ chọn vẫn bán đúng lịch.</p>
       <p>Cạn tiền là lần đầu không còn đủ tiền rút để chi, kể cả sau khi bán tài sản được phép. Hai nhóm còn lại xét tài sản ròng gồm BĐS, đã trừ nợ và lạm phát.</p>
-      <p>So sánh ba năm cuối, hoặc ba phần bằng nhau nếu kỳ ngắn hơn. Nhóm duy trì hoặc tăng gồm cả những trường hợp giảm nhẹ hoặc chưa rõ xu hướng. Tính là giảm khi bình quân giảm hai lần liên tiếp, tổng mức giảm trên 2% và nửa cuối giai đoạn cuối vẫn đi xuống. Tuổi bắt đầu giảm tính từ đỉnh bình quân gần nhất (bỏ qua nhịp phục hồi dưới 5%) trước khi cạn tiền hoặc hết kỳ, chỉ xét trường hợp có mức giảm rõ.</p>
-      <p>Quỹ riêng chỉ bù phần thiếu, hưởng lãi tiết kiệm ở Tab 6, giả định rút không mất lãi. Tìm mức quỹ nhỏ nhất để thoát xu hướng giảm, giữ nguyên ngưỡng 2% tính bằng tiền trước khi thêm quỹ. Mức chung là số cao nhất cần dùng, không cộng các dòng với nhau. Số tiền hiển thị làm tròn lên.</p>
+      <p>Ứng dụng ước tính mức tăng giảm mỗi năm bằng hồi quy tuyến tính trên 60 tháng cuối (hoặc toàn kỳ nếu ngắn hơn). Mốc 1% tính trên giá trị tuyệt đối bình quân của tài sản ròng.</p>
+      <p>Trên 1%/năm là tăng, dưới −1%/năm là giảm. Phần còn lại là đi ngang. Nếu 12 tháng cuối đảo chiều vượt 1%/năm, kết quả được xếp vào nhóm chưa rõ xu hướng.</p>
+      <p>Tuổi bắt đầu giảm tính từ đỉnh bình quân gần nhất trước khi cạn tiền hoặc hết kỳ, bỏ qua nhịp phục hồi dưới 5%.</p>
+      <p>Quỹ riêng chỉ bù phần thiếu, hưởng lãi tiết kiệm ở Tab 6, giả định rút không mất lãi. Tìm mức quỹ nhỏ nhất để thoát xu hướng giảm, giữ nguyên ngưỡng 1% tính bằng tiền trước khi thêm quỹ. Mức chung là số cao nhất cần dùng, không cộng các dòng với nhau. Số tiền hiển thị làm tròn lên.</p>
     </details>
   </div>
   <div class="card" style="margin-top:12px;">
@@ -906,12 +909,12 @@
 <script src="core/compare.js?v=20261011-96"></script>
 <script src="core/debt.js?v=20261004-94"></script>
 <script src="core/simulation.js?v=20261214-18"></script>
-<script src="core/strategy.js?v=20261214-18"></script>
-<script src="core/series.js?v=20261214-18"></script>
+<script src="core/strategy.js?v=20261214-19"></script>
+<script src="core/series.js?v=20261214-19"></script>
 <script src="core/profiles.js"></script>
 <script src="state/defaults.js?v=20261214-18"></script>
 <script src="state/persist.js?v=20261214-18"></script>
-<script src="ui/common.js?v=20261214-18b"></script>
+<script src="ui/common.js?v=20261214-19"></script>
 <script src="ui/setup.js?v=20261214-18"></script>
 <script src="ui/debt.js"></script>
 <script src="ui/bhxh.js?v=20261011-96"></script>

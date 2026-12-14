@@ -1540,21 +1540,44 @@ test('reserve covers all gaps and offsets decline without rounding down',()=>{
   assert.ok(p.check(p.cash).falling);assert.ok(!p.check(p.amount).falling);assert.ok(p.check(p.amount-1).falling);
   s.infl=6;assert.equal(c.reservePlan(tr,c.reserveFactors(36)).amount,null);
 });
-test('three exclusive groups, distinct average ages and shared reserve',()=>{
+test('four exclusive groups, distinct average ages and shared reserve',()=>{
   const c=fresh(3);c.state.rates.tk=5;
   let index=0;
   c.runSim=(_,opt)=>{
-    const id=index++,first=id>=2?(id===2?12:24):-1;
-    for(let i=0;i<36;i++)opt.trace.push({net:id===0?1e9:Math.max(0,1e9-i*(first>0?1e9/first:1e7)),gap:i===first?1e7:0});
+    const id=index++,first=id>=2&&id<=3?(id===2?12:24):-1;
+    for(let i=0;i<36;i++)opt.trace.push({net:id===4?1e9+i*1e7:id===0?1e9:Math.max(0,1e9-i*(first>0?1e9/first:1e7)),gap:i===first?1e7:0});
     return {years:[{end:{liquid:0}}],retireIdx:c.NOW+24,firstEmergencySale:-1,
       firstShort:first<0?-1:c.NOW+first,realRequired:1e8,realShortfall:first<0?0:1e7,shortMonths:1,longestShort:1};
   };
-  const r=c.riskCheck(4,false,1),d=r.detail;
+  const r=c.riskCheck(5,false,1),d=r.detail;
+  assert.equal(d.rising,1);assert.equal(d.steady,1);
   assert.equal(d.declining,1);assert.equal(d.affected,2);
-  assert.ok(d.limitingTrend[0]>d.limitingTrend[1]);
+  assert.ok(d.limitingLoss>0);
   near(d.emptyAge,c.ageAt(c.NOW)+1.5);
   assert.ok(d.reserveMax>d.reserveMean&&d.reserveMean>0);
   const html=c.riskSummaryHtml(r);
-  assert.equal(html.match(/25,0%/g).length,2);assert.match(html,/50,0%/);
+  assert.equal(html.match(/20,0%/g).length,3);assert.match(html,/40,0%/);
   assert.doesNotMatch(html,/Rủi ro cao|trung vị|NaN/);
+});
+
+test('60 month regression uses inclusive 1% band and checks reversals in the last year',()=>{
+  const c=context();
+  const line=(n,rate)=>Array.from({length:n},(_,i)=>1e9*(1+rate*(i-(n-1)/2)/12));
+  for(const n of [12,24,60]){
+    for(const rate of [-.01,0,.01]){
+      const t=c.trendWindows(line(n,rate));
+      assert.ok(!t.falling&&!t.rising);near(t.change,1e9*rate);
+    }
+    assert.ok(c.trendWindows(line(n,.0101)).rising);
+    assert.ok(c.trendWindows(line(n,-.0101)).falling);
+  }
+  const down=[15,13,10,12,8].flatMap(v=>Array(12).fill(v*1e9));
+  assert.ok(c.trendWindows([...Array(15).fill(-1e12),...down]).falling);
+  for(const sign of [1,-1]){
+    const reversal=line(60,sign*.06);
+    for(let i=48;i<60;i++)reversal[i]=reversal[47]-sign*(i-47)*5e6;
+    const t=c.trendWindows(reversal);
+    assert.ok(!t.falling&&!t.rising);
+  }
+  assert.ok(c.trendWindows(line(60,.03).map(v=>-v)).falling);
 });
