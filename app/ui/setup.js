@@ -5,6 +5,7 @@
    ĐỌC state + DOM; GHI state qua handler change/✕ (đóng danh tính đối tượng — R03); vẽ lại qua
    scheduleRefresh/refresh. Ô tiền theo chính sách ba tầng của ui/common.js. */
 function readInputs(){
+  state.riskSellEarly=$('riskSellEarly').checked;
   var nextStart=parseYM($('startMonth').value);
   if(isFinite(nextStart)&&isFinite(NOW)&&nextStart!==NOW&&state.lifePlan){var delta=nextStart-NOW;lifeRows(state.lifePlan).forEach(function(r){r.from+=delta;if(r.income)r.income.anchor+=delta;});}
   state.startMonth=nextStart; if(isFinite(state.startMonth))NOW=state.startMonth;

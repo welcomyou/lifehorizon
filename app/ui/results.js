@@ -534,6 +534,7 @@ function showSimulationError(msg){
    tái hiện lượt cũ khi cần, không phải lựa chọn seed cố định trên UI. */
 $('riskBtn').onclick = function(){
   if(this.disabled)return;
+  if($('riskSellEarly').checked!==state.riskSellEarly)refresh();
   if(validateErrors().length){ $('riskOut').innerHTML = '<b style="color:#b91c1c">Dữ liệu còn lỗi — sửa ở các tab nhập liệu trước khi kiểm tra rủi ro.</b>'; return; }
   var el = $('riskOut'), btn = this;
   btn.disabled = true;

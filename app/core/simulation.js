@@ -343,11 +343,32 @@ function runSim(withBhxh,opt){
       });
       expenseOrder.forEach(function(k){if(need>1e-7)fundFrom(k,need);});
     }
-    // Emergency sales liquidate whole properties that allow it ("Có thể bán"), smallest market
-    // value first. A future negotiated sale price is never brought forward to an earlier month.
-    if(need>1e-7){
+    // In the risk test, use known cash flows and today's redemption values only.
+    // Undefined preserves the main simulation's sell-on-shortage rule.
+    function shortWithinSixMonths(){
+      if(need>1e-6)return true;
+      var cash=ordinary+a.mmf+savings.principal()+a.cp*(1-(state.rates.cpSellFee||0)/100)+chi*goldBid(ask);
+      tp.lots.forEach(function(l){cash+=l.principal*(l.age>=tp.minAge?1:1-tp.earlyFee);});
+      for(var j=mi+1;j<count&&j<=mi+6;j++){
+        var f=forecast[j];
+        cash+=f.salary+f.pension+f.eventIn+f.loanDraw-f.expense-f.eventOut-f.debtPayment;
+        plots.forEach(function(q){
+          if(q.sold||j<q.own)return;
+          var sale=q.saleYear==null?Infinity:q.saleYear*12+11;
+          if(f.m<=sale&&!(j===q.own&&boughtPlots[q.id]))cash+=plotRentAt(q,j);
+          if(f.m===sale){
+            var debt=debts.reduce(function(v,b){return v+(b.cfg.plotId===q.id?b.balance:0);},0);
+            var price=q.salePrice==null?q.baseNom*q.idx:q.salePrice*Math.pow(1+state.infl/100,j/12);
+            cash+=Math.max(0,price-debt);
+          }
+        });
+        if(cash< -1e-6)return true;
+      }
+      return false;
+    }
+    if(opt.riskSale!==false&&(need>1e-7||opt.riskSale)){
       plots.filter(function(p){return !p.sold&&p.sellable&&mi>=p.own&&p.baseNom>0;}).sort(function(a,b){return a.baseNom*a.idx-b.baseNom*b.idx;}).forEach(function(p){
-        if(need<=1e-7)return;
+        if(need<=1e-7&&(!opt.riskSale||!shortWithinSixMonths()))return;
         var proceeds=p.baseNom*p.idx,settlement=debtSettlePlot(debts,p.id,proceeds,mi),netSale=proceeds-settlement.paid;
         var nextDues=debtDues(debts,mi),nextDue=nextDues.reduce(function(s,x){return s+x.due;},0),relief=debtDue-nextDue;
         dues=nextDues;debtDue=nextDue;required-=relief;
@@ -355,6 +376,7 @@ function runSim(withBhxh,opt){
         var available=netSale+relief,used=Math.min(available,need);
         debtPayoff+=settlement.paid;debtSaleInterest+=settlement.interest;p.sold=true;sales+=proceeds;need-=used;ordinary+=available-used;record('land',Math.min(netSale,used));
         stripPlotForecast(p,mi);
+        if(opt.riskSale&&settlement.paid>0)debtFuturePayments(debts,mi,count).forEach(function(payment,k){forecast[mi+k].debtPayment=payment;});
       });
     }
     var shortage=need>1e-6?need:0;
@@ -368,7 +390,8 @@ function runSim(withBhxh,opt){
       realShortfall+=shortage/priceFactor;
       if(firstShort<0)firstShort=m;
     }
-    var debtStep=debtApplyDues(dues,Math.min(debtDue,required-shortage));
+    // A separate reserve pays the exact missing amount. Do not compound arrears in that replay.
+    var debtStep=debtApplyDues(dues,opt.coverGaps?debtDue:Math.min(debtDue,required-shortage));
     if(debtPayoff>0||debtStep.paid<debtDue-1e-7){
       forecast[mi].debtPayment=debtDue;
       debtFuturePayments(debts,mi+1,count).forEach(function(payment,j){forecast[mi+1+j].debtPayment=payment;});
@@ -445,6 +468,7 @@ function runSim(withBhxh,opt){
       topup:topup,bought:bought,goldLeft:goldLeft,refillBySrc:refillBySrc,mmfSpentBySrc:mmfSpentBySrc,effDrawn:eff,
       ledger:{opening:before,marketPnL:marketPnL,salePnL:salesPnL,externalIn:external,propertyProceeds:sales,plannedOut:required,fundedOut:required-shortage,debtPayoff:debtPayoff,goldSpreadCost:goldCost,savingsForfeited:tkLost,tpFee:tpFee,cpFee:cpFee,closing:ending,error:ledgerError}};
     snap.strategy=strategy; /* Đợt 14: chiến lược luôn chạy — mỗi tháng đều có nhãn giai đoạn */
+    if(opt.trace)opt.trace.push({net:snap.netWorth/priceFactor,gap:shortage});
     if(!opt.compact)months.push(snap);
     ya.end=snap;ya.real=snap.real;ya.months++;ya.inc+=salary+rent;ya.pen+=pension;ya.exp+=expense;ya.loanDraw+=loanDraw;ya.debtPaid+=debtStep.paid+debtPayoff;ya.debtInterest+=debtStep.interest+debtSaleInterest;ya.evIn+=eventIn;ya.evOut+=eventOut;ya.landSold+=sales;ya.short+=shortage;ya.tkLost+=tkLost;
     pensionGot+=pension;evIn+=eventIn;evOut+=eventOut;landSold+=sales;

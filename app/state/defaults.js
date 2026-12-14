@@ -7,6 +7,7 @@ function setNow(idx){ NOW = idx; if(typeof state!=='undefined')state.startMonth=
 
 var state = {
   schemaVersion:12, startMonth:NOW, investmentPlan:newInvestmentPlan(NOW), scenarioSeed:20260908, seriesSeeds:{gold:313131,cp:323232,land:333333}, sellRule:'nearPeak', goldSpread:2,
+  riskSellEarly:true,
   birthYear:1990, gender:'male', simYears:40, infl:5,
   /* M1 (11/09/2026) — gia đình nhiều người: người chính giữ hồ sơ Tab 1 (năm sinh/giới tính) +
      state.periods + state.pensionSimple; mỗi thành viên thêm là một phần tử extraPeople với

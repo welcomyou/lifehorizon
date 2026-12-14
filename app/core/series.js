@@ -49,20 +49,77 @@ function riskScenarioSeries(metas, years, seed, index){
     land:generateMonthly('land',metas.land,years,landSeed,makeWorld(marketSeed,years),false)
   };
 }
-// Thang tham khảo của LifeHorizon. Hàng theo tần suất, cột theo hậu quả.
-var RISK_LEVELS=[
-  [0,0,1,2],
-  [0,1,2,3],
-  [1,2,3,3],
-  [2,3,3,4],
-  [2,3,4,4]
-];
-function riskGrade(rate,share,months){
-  var frequency=rate<.1?0:rate<.3?1:rate<.5?2:rate<.8?3:4;
-  var magnitude=share<.05?0:share<.15?1:share<=.30?2:3;
-  var duration=months<12?0:months<36?1:months<=120?2:3;
-  return RISK_LEVELS[frequency][Math.max(magnitude,duration)];
+// Real net worth. Three equal blocks (12 months each for horizons >= 3 years).
+function trendWindows(path,tolerance){
+  var n=path.length,w=Math.min(12,Math.floor(n/3));
+  function mean(end,len){
+    var sum=0;
+    for(var j=end-len;j<end;j++)sum+=path[j];
+    return sum/len;
+  }
+  var a=mean(n-2*w,w),b=mean(n-w,w),c=mean(n,w);
+  if(tolerance==null)tolerance=Math.abs(a)*.02;
+  var falling=a>b+1&&b>c+1&&a-c>tolerance&&mean(n-w/2,w/2)>mean(n,w/2)+1;
+  return {falling:falling,change:c-b,tolerance:tolerance,first:a,last:c};
 }
+// Locate the last peak of the smoothed path leading into the decline or first gap.
+function declineStart(path,end){
+  if(end<2)return null;
+  end=Math.min(end,path.length);
+  var w=Math.min(12,Math.max(1,Math.floor(end/3))),sum=0;
+  var peak=-Infinity,idx=0,last;
+  // Walk back only to the most recent peak, ignoring rebounds smaller than 5%.
+  for(var i=end-1;i>=0;i--){
+    sum+=path[i];
+    if(i+w<end)sum-=path[i+w];
+    if(i+w>end)continue;
+    var mean=sum/w;
+    if(last==null)last=mean;
+    if(mean>peak){peak=mean;idx=i+w-1;}
+    else if(peak-mean>Math.max(1,Math.abs(peak)*.05))break;
+  }
+  return peak-last>Math.max(1,Math.abs(peak)*.02)?idx:null;
+}
+function reserveFactors(count){
+  var real=[],nominal=[];
+  for(var i=1;i<=count;i++){
+    var value=Math.pow(1+state.rates.tk/100,i/12);
+    nominal.push(value);
+    real.push(value/Math.pow(1+state.infl/100,i/12));
+  }
+  return {real:real,nominal:nominal,change:trendWindows(real).change};
+}
+// The reserve is isolated from rebalancing. Each missing dong is drawn at month end.
+// With starting capital K, real net worth at t = base[t] + (K - drawsPV[t])*real[t].
+function reservePlan(trace,factors){
+  var cash=0,base=trace.map(function(m,i){
+    cash+=m.gap/factors.nominal[i];
+    return m.net-cash*factors.real[i];
+  });
+  // Keep the original materiality threshold: simply adding idle cash must not hide a fall.
+  var original=trendWindows(trace.map(function(m){return m.net;})),tolerance=original.tolerance;
+  function check(k){return trendWindows(base.map(function(x,i){return x+k*factors.real[i];}),tolerance);}
+  var amount=Math.ceil(cash),t=check(amount);
+  if(t.falling){
+    if(factors.change<=1e-12)amount=null;
+    else{
+      // A positive real yield improves every comparison. Bracket at a flat final block,
+      // then find the smallest whole-dong reserve that clears the trend test.
+      var lo=amount,hi=amount+Math.ceil(-t.change/factors.change);
+      if(!Number.isSafeInteger(hi)||check(hi).falling)amount=null;
+      else{
+        while(hi-lo>1){
+          var mid=lo+Math.floor((hi-lo)/2);
+          if(check(mid).falling)lo=mid;
+          else hi=mid;
+        }
+        amount=hi;
+      }
+    }
+  }
+  return {cash:Math.ceil(cash),amount:amount,check:check,original:original};
+}
+function meanAge(sum,n){return n?Math.round(sum/n*10)/10:null;}
 function riskCheck(nRuns,withBhxh,seed){
   nRuns=nRuns||1000; withBhxh=withBhxh!==false;
   // Mỗi lượt người dùng chạy lấy seed mới. Seed tường minh chỉ phục vụ kiểm thử tái lập;
@@ -75,10 +132,28 @@ function riskCheck(nRuns,withBhxh,seed){
   seed=seed>>>0;
   var liq=[], ages=[], shortTot=0, disc=Math.pow(1+state.infl/100,state.simYears);
   var ratios=0,durations=0,runs=0,retire;
+  var factors=reserveFactors(state.simYears*12),plans=[],declining=0;
+  var onset=[0,0],observed=[0,0],outAge=0;
+  var riskSale=state.riskSellEarly!==false;
   var d={soldToCover:0,soldAndShort:0,soon:0,beforeRetire:0,earlyRetire:0,later:0};
   for(var i=0;i<nRuns;i++){
     var sr=riskScenarioSeries(state.seriesMeta,state.simYears,seed,i);
-    var sim=runSim(withBhxh,{series:sr,compact:true}), last=sim.years[sim.years.length-1];
+    var trace=[],options={series:sr,compact:true,riskSale:riskSale,trace:trace};
+    var sim=runSim(withBhxh,options), last=sim.years[sim.years.length-1];
+    var path=trace.map(function(m){return m.net;});
+    var failed=sim.firstShort>=0,group=failed?1:0;
+    if(failed||trendWindows(path).falling){
+      if(!failed)declining++;
+      else outAge+=ageAt(sim.firstShort);
+      var start=declineStart(path,failed?sim.firstShort-NOW+1:path.length);
+      if(start!=null){onset[group]+=ageAt(NOW+start);observed[group]++;}
+    }
+    if(failed&&state.debts.length){
+      // Paying a missed instalment changes the balance and later instalments.
+      options.coverGaps=true;options.trace=[];
+      runSim(withBhxh,options);
+    }
+    plans.push(reservePlan(options.trace,factors));
     liq.push(last.end.liquid/disc);
     retire=sim.retireIdx;
     if(sim.firstShort<0){
@@ -104,6 +179,25 @@ function riskCheck(nRuns,withBhxh,seed){
   d.avgMonths=durations/affected;
   d.avgLongest=runs/affected;
   d.retire=retire;
-  d.level=riskGrade(ages.length/nRuns,d.avgShare,d.avgMonths);
+  d.riskSale=riskSale;
+  d.declining=declining;
+  d.declineAge=meanAge(onset[0],observed[0]);
+  d.beforeGapAge=meanAge(onset[1],observed[1]);
+  d.onsetCounts=observed;
+  d.emptyAge=meanAge(outAge,ages.length);
+  d.cashMax=0;d.reserveMax=0;d.reserveMean=0;
+  plans.forEach(function(p){
+    d.cashMax=Math.max(d.cashMax,p.cash);
+    if(p.amount==null){d.reserveMax=null;d.reserveMean=null;}
+    else if(d.reserveMax!=null){
+      if(p.amount>d.reserveMax){
+        d.reserveMax=p.amount;
+        d.limitingTrend=p.original.falling?[p.original.first,p.original.last]:null;
+      }
+      d.reserveMean+=p.amount/nRuns;
+    }
+  });
+  // Check the same amount on every path, including those that originally had no gap.
+  if(d.reserveMax!=null&&plans.some(function(p){return p.check(d.reserveMax).falling;}))d.reserveMax=null;
   return {detail:d,n:nRuns,p10:quantile(.1),p50:quantile(.5),p90:quantile(.9),runOutRate:ages.length/nRuns,medianRunOutAge:ages.length?(ages[Math.floor((ages.length-1)/2)]+ages[Math.floor(ages.length/2)])/2:null,avgShortfall:shortTot/Math.max(1,ages.length)};
 }

@@ -256,73 +256,36 @@ function seedMoneyGood(root){
 // Dùng chung cho lần chạy mới và kết quả lưu trong hồ sơ.
 function riskSummaryHtml(r){
   var d=r.detail,n=Number(r.n);
-  if(!d)return 'Thiếu dữ liệu đánh giá. Bạn nên chạy lại.';
-  var labels=['Rủi ro thấp','Cần lưu ý','Rủi ro cao','Rủi ro rất cao','Báo động'];
-  var colors=['#047857','#88620a','#b45309','#b91c1c','#701a2c'];
-  var advice=[
-    'Kiểm tra lại khi thu nhập hoặc chi tiêu thay đổi.',
-    'Xem lại khoản dự phòng cho những tháng thu không đủ chi.',
-    'Thử giảm các khoản chi có thể hoãn và kiểm tra lại.',
-    'Nên xem lại mức chi dài hạn và nguồn thu sau khi nghỉ làm.',
-    'Nên sớm rà soát các khoản chi lớn, tiền trả nợ và nguồn thu ổn định.'
-  ];
-  var level=Number(d.level),count=Number(d.affected),sale=Number(d.soldToCover);
-  var end=NOW+state.simYears*12,retire=Number(d.retire);
-  function num(x){return fmtNumVN(x,0);}
-  function months(x){
-    if(x<12)return fmtNumVN(x,Number.isInteger(x)?0:1)+' tháng';
-    var total=Math.round(x),rest=total%12;
-    return Math.floor(total/12)+' năm'+(rest?' '+rest+' tháng':'');
-  }
+  if(!d||!Number.isInteger(d.declining))return 'Cách tính đã đổi. Hãy chạy lại để xem kết quả.';
   function row(label,value){
     return '<div class="risk-row"><span>'+label+'</span><b>'+value+'</b></div>';
   }
-  function share(label,x){return row(label,num(x)+' ('+pct(x/n)+')');}
-  function outcome(color,x,label){
-    return '<div class="risk-outcome"><b style="color:'+color+'">'+pct(x/n)+'</b><span>'+label+'</span></div>';
+  function age(x){return x==null?'Chưa rõ':vnNumStr(Number(x))+' tuổi';}
+  function money(x){
+    if(x==null||!Number.isFinite(x))return 'Chưa tìm được mức phù hợp';
+    if(x<1e6)return fmtMoney(Math.ceil(x))+' đ';
+    var unit=x>=1e9?1e9:1e6;
+    return '<span title="'+fmtMoney(Math.ceil(x))+' đ">'+fmtNumVN(Math.ceil(x*100/unit)/100,2)+(unit===1e9?' tỷ đ':' triệu đ')+'</span>';
   }
-  var enough=n-count-sale;
-  var html='<div class="risk-lead" style="--risk:'+colors[level]+'"><strong>'+labels[level]+'</strong>'+
-    '<div class="risk-outcomes">'+
-    outcome('#047857',enough,sale?'Bạn đủ tiền chi tiêu mà không cần bán thêm bất động sản.':'Bạn đủ tiền chi tiêu đến cuối kế hoạch.');
-  if(sale)html+=outcome('#946000',sale,'Bạn phải bán bất động sản ngoài kế hoạch mới đủ tiền chi tiêu.');
-  if(count)html+=outcome('#b91c1c',count,'Bạn có ít nhất một tháng không đủ tiền chi tiêu.');
-  html+='</div>';
-  if(count){
-    html+='<div>Trong các trường hợp thiếu tiền, ít nhất một nửa bắt đầu thiếu từ '+num(Math.floor(r.medianRunOutAge))+' tuổi trở về trước.</div>'+
-      '<div>Trung bình, bạn thiếu tổng cộng <b>'+fmtTr(r.avgShortfall)+'</b> theo giá hôm nay. Các tháng thiếu tiền cộng lại khoảng <b>'+months(d.avgMonths)+'</b>.</div>';
+  var html='<div class="risk-lead"><strong>Đến '+age(ageAt(NOW+state.simYears*12-1))+'</strong>'+
+    row('Tài sản tăng hoặc chưa có xu hướng giảm rõ',pct((n-d.affected-d.declining)/n))+
+    row('Tài sản giảm dần nhưng vẫn đủ chi',pct(d.declining/n))+
+    row('Cạn tiền chi tiêu',pct(d.affected/n))+'</div>';
+  if(d.declining||d.affected){
+    html+='<h4>Độ tuổi trung bình</h4>';
+    if(d.declining)html+=row('Nhóm giảm dần · bắt đầu giảm',age(d.declineAge));
+    if(d.affected)html+=row('Nhóm cạn tiền · tài sản bắt đầu giảm',age(d.beforeGapAge))+
+      row('Nhóm cạn tiền · hết tiền chi tiêu',age(d.emptyAge));
   }
-  if(d.soon/n>=.1){
-    html+='<div><b>Cần xem lại sớm.</b> '+pct(d.soon/n)+' tổng số kịch bản đã thiếu tiền trong '+
-      Math.min(5,state.simYears)+' năm đầu. Hãy kiểm tra các khoản sắp đến hạn.</div>';
-  }else if(level<2&&sale/n>=.1){
-    html+='<div>Thử bỏ chọn “Bán ngay khi thiếu tiền” ở Tab 2 để xem kế hoạch có phụ thuộc vào việc bán BĐS không.</div>';
-  }else html+='<div>'+advice[level]+'</div>';
-  html+='</div><details><summary>Xem chi tiết kết quả</summary>'+
-    '<h4>Trong '+num(n)+' kịch bản đã thử</h4>'+
-    share('Đủ tiền mà không cần bán thêm bất động sản',enough);
-  if(sale)html+=share('Phải bán bất động sản ngoài kế hoạch mới đủ tiền',sale);
-  html+=share('Có ít nhất một tháng thiếu tiền',count);
-  if(sale||d.soldAndShort){
-    html+='<div class="hint">Mô hình giả định bán được BĐS ngay trong tháng.'+
-      (d.soldAndShort?' Trong nhóm thiếu tiền, '+num(d.soldAndShort)+' kịch bản có bán BĐS ngoài kế hoạch.':'')+'</div>';
+  html+='<h4>Cần dành thêm bao nhiêu ngay hôm nay?</h4>'+
+    row('Đủ chi và tránh xu hướng giảm · trung bình',money(d.reserveMean))+
+    row('Đủ chi trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.cashMax))+
+    row('Đủ chi và tránh xu hướng giảm trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.reserveMax));
+  if(d.limitingTrend&&d.reserveMax>2*d.cashMax){
+    html+='<div class="hint">Mức cuối cao vì có kịch bản tài sản ròng bình quân giảm từ '+
+      fmtTr(d.limitingTrend[0])+' xuống '+fmtTr(d.limitingTrend[1])+' trong '+Math.min(3,state.simYears)+' năm cuối.</div>';
   }
-  if(count){
-    html+='<h4>Lần đầu thiếu tiền · tính trên tất cả kịch bản</h4>';
-    if(d.earlyRetire>count/2)html+='<div>Khó khăn thường bắt đầu trong 10 năm đầu nghỉ hưu.</div>';
-    else if(d.beforeRetire>count/2)html+='<div>Khó khăn thường bắt đầu trước khi nghỉ hưu.</div>';
-    else if(d.later>count/2)html+='<div>Khó khăn thường bắt đầu từ năm nghỉ hưu thứ 11 trở đi.</div>';
-    if(NOW<retire)html+=share('Trước tuổi nghỉ hưu ('+ageAt(retire)+' tuổi)',d.beforeRetire);
-    if(end>retire&&NOW<retire+120)html+=share('Trong 10 năm đầu nghỉ hưu',d.earlyRetire);
-    if(end>retire+120)html+=share('Từ năm nghỉ hưu thứ 11',d.later);
-    html+='<div class="hint">Chỉ tính trong kỳ mô phỏng. Riêng '+Math.min(5,state.simYears)+' năm đầu có '+num(d.soon)+' kịch bản bắt đầu thiếu tiền.</div>'+
-      '<h4>Trung bình trong nhóm thiếu tiền</h4>'+
-      row('Phần chi phí không đủ tiền trả',pct(d.avgShare))+
-      row('Tổng thời gian thiếu tiền',months(d.avgMonths)+' ('+pct(d.avgMonths/(state.simYears*12))+')')+
-      row('Đợt thiếu tiền liên tục dài nhất',months(d.avgLongest));
-  }
-  html+='<h4>Tiền có thể rút cuối kỳ · giá hôm nay</h4>'+
-    row('Mốc 10% thấp nhất',fmtTr(r.p10))+row('Mức giữa',fmtTr(r.p50))+row('Mốc 10% cao nhất',fmtTr(r.p90))+
-    '<div class="hint">Xếp tất cả kịch bản từ ít đến nhiều tiền. Các mốc trên không gồm BĐS và chưa trừ dư nợ.</div></details>';
+  if(d.reserveMax==null)html+='<div class="hint">Chưa thể bù xu hướng giảm bằng quỹ dự phòng với lãi suất này.</div>';
+  html+='<div class="hint">Quỹ riêng hưởng lãi '+vnNumStr(state.rates.tk)+'%/năm. Kết quả chỉ áp dụng cho các kịch bản vừa chạy.</div>';
   return html;
 }

@@ -486,7 +486,7 @@ test('shortages are discounted at each month end even in compact runs',()=>{
 test('risk median uses both middle ages and averages only affected runs',()=>{
   const c=fresh(2);
   const ages=[62,64,null];
-  c.runSim=()=>{const a=ages.shift();return {years:[{end:{liquid:1}}],retireIdx:c.NOW,shortMonths:a?1:0,longestShort:a?1:0,realRequired:100,firstShort:a?(c.state.birthYear+a)*12:-1,realShortfall:a||0};};
+  c.runSim=(_,opt)=>{opt.trace.push(...Array(24).fill({net:0,gap:0}));const a=ages.shift();return {years:[{end:{liquid:1}}],retireIdx:c.NOW,shortMonths:a?1:0,longestShort:a?1:0,realRequired:100,firstShort:a?(c.state.birthYear+a)*12:-1,realShortfall:a||0};};
   const r=c.riskCheck(3,false,1);
   near(r.runOutRate,2/3);near(r.medianRunOutAge,63);near(r.avgShortfall,63);
 });
@@ -1475,14 +1475,14 @@ test('fixed expense: legacy state without fixedMilestones heals to [] silently, 
   near(c.runSim(true).months[0].expense,10e6); // fixed rỗng — expense = mốc 10tr tháng gốc
 });
 
-test('risk matrix respects agreed boundaries and the worse impact',()=>{
+test('trend ignores a small last-year dip or a rebound, detects sustained real decline',()=>{
   const c=context();
-  const expected=[[0,0,1,2],[0,1,2,3],[1,2,3,3],[2,3,3,4],[2,3,4,4]];
-  [.09,.10,.30,.50,.80].forEach((rate,i)=>{
-    [0,.05,.15,.31].forEach((s,j)=>assert.equal(c.riskGrade(rate,s,0),expected[i][j]));
-    [1,12,36,121].forEach((m,j)=>assert.equal(c.riskGrade(rate,0,m),expected[i][j]));
-  });
-  assert.equal(c.riskGrade(.3,.30,120),3);
+  const path=Array.from({length:36},(_,i)=>1e9-i*1e7);
+  assert.ok(c.trendWindows(path).falling);
+  assert.equal(c.declineStart(path,36),11);
+  assert.ok(!c.trendWindows(path.map((_,i)=>1e9-i*1e5)).falling);
+  assert.ok(!c.trendWindows(path.map((x,i)=>i>=30?9e8:x)).falling);
+  assert.ok(!c.trendWindows(path.reverse()).falling);
 });
 test('risk counts actual short months, consecutive gaps and real spending',()=>{
   const c=fresh(3),s=c.state;
@@ -1506,27 +1506,55 @@ test('risk distinguishes emergency sales, failed scenarios and scheduled sales',
   s.milestones[0].monthly=0;s.landPlots[0].saleYear=2026;
   const r=c.riskCheck(3,false,12);
   assert.equal(r.detail.soldToCover,0);assert.equal(r.detail.affected,0);
-  assert.match(c.riskSummaryHtml(r),/Rủi ro thấp/);
+  assert.match(c.riskSummaryHtml(r),/100,0%/);
 });
 test('first shortage buckets at 5 years, retirement and 10 years after retirement',()=>{
   const c=fresh(20),offsets=[59,60,179,180,-1];
-  c.runSim=()=>{const m=offsets.shift();return {years:[{end:{liquid:1}}],retireIdx:c.NOW+60,
+  c.runSim=(_,opt)=>{opt.trace.push(...Array(240).fill({net:0,gap:0}));const m=offsets.shift();return {years:[{end:{liquid:1}}],retireIdx:c.NOW+60,
     firstEmergencySale:-1,firstShort:m<0?-1:c.NOW+m,realRequired:100,realShortfall:10,shortMonths:1,longestShort:1};};
   const r=c.riskCheck(5,false,1),d=r.detail;
   assert.deepEqual([d.soon,d.beforeRetire,d.earlyRetire,d.later,d.affected],[1,1,2,1,4]);
   near(d.avgShare,.1);near(d.avgMonths,1);
-  assert.match(c.riskSummaryHtml(r),/Cần xem lại sớm/);
+  assert.match(c.riskSummaryHtml(r),/80,0%/);
 });
 
-test('risk summary shows percentages first, counts in details and only relevant sale outcomes',()=>{
-  const c=fresh(10),r={n:1000,detail:{level:2,affected:241,soldToCover:0,avgMonths:68,retire:c.NOW+36},
-    medianRunOutAge:64,avgShortfall:1375000000};
-  const [main,details]=c.riskSummaryHtml(r).split('<details>');
-  assert.match(main,/75,9%/);assert.match(main,/24,1%/);
-  assert.doesNotMatch(main,/759|241|bán bất động sản|0,0%/);
-  assert.match(details,/759/);assert.match(details,/241/);
-  r.detail.soldToCover=150;
-  const withSale=c.riskSummaryHtml(r).split('<details>')[0];
-  assert.match(withSale,/60,9%/);assert.match(withSale,/15,0%.*phải bán bất động sản/);
-  assert.match(withSale,/24,1%/);
+test('six month sale looks ahead without changing scheduled sales or the main simulation',()=>{
+  const c=fresh(2),s=c.state;
+  s.landPlots=[plot()];event(c,'chi',1e8,1);
+  assert.equal(c.runSim(false,{riskSale:true}).firstEmergencySale,c.NOW+6);
+  assert.equal(c.runSim(false).firstEmergencySale,c.NOW+12);
+  assert.equal(c.runSim(false,{riskSale:false}).firstShort,c.NOW+12);
+  s.landPlots[0].sellable=false;
+  assert.equal(c.runSim(false,{riskSale:true}).firstShort,c.NOW+12);
+  s.landPlots[0].sellable=true;s.landPlots[0].saleYear=2026;
+  for(const riskSale of [true,false]){
+    const sim=c.runSim(false,{riskSale});
+    assert.equal(sim.firstEmergencySale,-1);assert.equal(sim.firstShort,-1);
+  }
+});
+test('reserve covers all gaps and offsets decline without rounding down',()=>{
+  const c=fresh(3),s=c.state;s.rates.tk=6;
+  const tr=Array.from({length:36},(_,i)=>({net:1e9-i*1e7,gap:i>30?1e6:0}));
+  const p=c.reservePlan(tr,c.reserveFactors(36));
+  assert.ok(p.cash>0&&p.cash<5e6&&p.amount>p.cash);
+  assert.ok(p.check(p.cash).falling);assert.ok(!p.check(p.amount).falling);assert.ok(p.check(p.amount-1).falling);
+  s.infl=6;assert.equal(c.reservePlan(tr,c.reserveFactors(36)).amount,null);
+});
+test('three exclusive groups, distinct average ages and shared reserve',()=>{
+  const c=fresh(3);c.state.rates.tk=5;
+  let index=0;
+  c.runSim=(_,opt)=>{
+    const id=index++,first=id>=2?(id===2?12:24):-1;
+    for(let i=0;i<36;i++)opt.trace.push({net:id===0?1e9:Math.max(0,1e9-i*(first>0?1e9/first:1e7)),gap:i===first?1e7:0});
+    return {years:[{end:{liquid:0}}],retireIdx:c.NOW+24,firstEmergencySale:-1,
+      firstShort:first<0?-1:c.NOW+first,realRequired:1e8,realShortfall:first<0?0:1e7,shortMonths:1,longestShort:1};
+  };
+  const r=c.riskCheck(4,false,1),d=r.detail;
+  assert.equal(d.declining,1);assert.equal(d.affected,2);
+  assert.ok(d.limitingTrend[0]>d.limitingTrend[1]);
+  near(d.emptyAge,c.ageAt(c.NOW)+1.5);
+  assert.ok(d.reserveMax>d.reserveMean&&d.reserveMean>0);
+  const html=c.riskSummaryHtml(r);
+  assert.equal(html.match(/25,0%/g).length,2);assert.match(html,/50,0%/);
+  assert.doesNotMatch(html,/Rủi ro cao|trung vị|NaN/);
 });

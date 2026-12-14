@@ -17000,7 +17000,22 @@
    "avgMonths": 0,
    "avgLongest": 0,
    "retire": 24360,
-   "level": 0
+   "riskSale": true,
+   "declining": 2,
+   "declineAge": 68,
+   "beforeGapAge": null,
+   "onsetCounts": [
+    2,
+    0
+   ],
+   "emptyAge": null,
+   "cashMax": 0,
+   "reserveMax": 43652116790,
+   "reserveMean": 2380156440.3,
+   "limitingTrend": [
+    9414576772.884964,
+    7788110787.60889
+   ]
   },
   "n": 20,
   "p10": 7683763036.005904,

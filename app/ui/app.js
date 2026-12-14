@@ -127,6 +127,7 @@ function refresh(){
 
 /* Đổ state trở lại các ô nhập tĩnh trong HTML (các danh sách động tự render từ state trong refresh) */
 function writeInputs(){
+  $('riskSellEarly').checked=state.riskSellEarly!==false;
   $('startMonth').value=('0'+(state.startMonth%12+1)).slice(-2)+'/'+Math.floor(state.startMonth/12);
   $('mainName').value=state.mainName||'';
   $('birthYear').value=vnNumStr(state.birthYear);$('gender').value=state.gender;$('simYears').value=vnNumStr(state.simYears);$('infl').value=vnNumStr(state.infl);

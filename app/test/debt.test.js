@@ -115,3 +115,18 @@ test('kiểm tra rủi ro dùng dòng trả nợ của mọi đường lợi su�
   const r=c.riskCheck(5,false,123);
   assert.equal(r.n,5);close(r.runOutRate,1);assert.ok(r.avgShortfall>=1200);
 });
+
+test('reserve pays debt once instead of counting unpaid principal each later month',()=>{
+  const c=fresh(2);c.state.debts=[loan({amount:1200,termMonths:12})];
+  const d=c.riskCheck(2,false,42).detail;
+  assert.equal(d.cashMax,1200);
+});
+test('early sale clears loan once, keeps positive proceeds and stops future dues',()=>{
+  const c=fresh(2),s=c.state;
+  s.assets.mmf=300;s.landPlots=[plot({id:'house',total:2000})];
+  s.debts=[loan({amount:1200,termMonths:12,plotId:'house'})];
+  const sim=c.runSim(false,{riskSale:true});
+  assert.equal(sim.firstEmergencySale,c.NOW);close(sim.months[0].debtPayoff,1200);
+  close(sim.months.at(-1).total,1100);close(sim.shortfall,0);
+  for(const m of sim.months){close(m.debt,0);close(m.ledger.error,0);}
+});

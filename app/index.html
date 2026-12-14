@@ -157,14 +157,14 @@
   @media(max-width:480px){#t7 .gridk{grid-template-columns:1fr;}}
   #riskOut{font-size:14px;line-height:1.65;margin-top:8px;}
   #riskOut:empty{display:none;}
-  .risk-lead{border-left:4px solid var(--risk);background:#f8fafc;border-radius:8px;padding:10px 14px;}
+  .risk-lead{--risk:#1d4ed8;border-left:4px solid var(--risk);background:#f8fafc;border-radius:8px;padding:10px 14px;}
   .risk-lead strong{font-size:17px;color:var(--risk);}
-  .risk-outcomes{margin:8px 0;display:grid;gap:5px;}
-  .risk-outcome{display:flex;align-items:baseline;gap:10px;}
-  .risk-outcome b{min-width:5em;font-variant-numeric:tabular-nums;}
-  .risk-outcome b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:6px;}
-  .risk-lead + details{margin-top:10px;}
+  .risk-sale{display:flex;align-items:center;gap:7px;cursor:pointer;}
+  .risk-sale input{width:auto;margin:0;}
   .risk-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:5px 0;}
+  #riskOut .risk-lead .risk-row:nth-of-type(1) b{color:#047857;}
+  #riskOut .risk-lead .risk-row:nth-of-type(2) b{color:#a14d06;}
+  #riskOut .risk-lead .risk-row:nth-of-type(3) b{color:#b91c1c;}
   .risk-row b{white-space:nowrap;font-variant-numeric:tabular-nums;}
   #riskOut h4{margin:10px 0 4px;}
   @media(max-width:480px){.risk-row{font-size:13px;flex-wrap:wrap;gap:2px 10px;}}
@@ -805,12 +805,13 @@
       <h3>Rủi ro thị trường</h3>
       <button type="button" class="btn" id="riskBtn">Kiểm tra 1.000 kịch bản</button>
     </div>
-    <div class="hint">Giá cổ phiếu, vàng và BĐS thay đổi theo từng kịch bản. Lạm phát, lãi vay và thu nhập giữ theo kế hoạch.</div>
+    <label class="risk-sale"><input type="checkbox" id="riskSellEarly" checked> Bán BĐS nếu dự kiến hết tiền trong 6 tháng tới</label>
     <div id="riskOut" role="status"></div>
-    <details class="hint"><summary>Cách đánh giá rủi ro</summary>
-      <p>LifeHorizon xét ba yếu tố. Bao nhiêu kịch bản thiếu tiền? Trong nhóm đó, trung bình thiếu bao nhiêu phần trăm tổng chi và thiếu trong bao lâu?</p>
-      <p>Tỷ lệ gặp khó khăn chia theo các mốc 10%, 30%, 50% và 80%. Mức ảnh hưởng lấy theo yếu tố nặng hơn giữa phần chi còn thiếu (5%, 15%, 30%) và thời gian thiếu cộng dồn (1, 3, 10 năm).</p>
-      <p>Mốc nghỉ hưu lấy từ Tab 1. Nếu ít nhất 10% kịch bản thiếu tiền trong 5 năm đầu, ứng dụng cảnh báo riêng. Đây là thang tham khảo của LifeHorizon, không bảo đảm kết quả thực tế.</p>
+    <details class="hint"><summary>Cách tính</summary>
+      <p>Chỉ bán sớm BĐS được phép bán ở Tab 2. Dự báo 6 tháng dựa trên thu chi đã biết và giá hiện tại. Bỏ chọn vẫn bán đúng lịch.</p>
+      <p>Cạn tiền là lần đầu không còn đủ tiền rút để chi, kể cả sau khi bán tài sản được phép. Hai nhóm còn lại xét tài sản ròng gồm BĐS, đã trừ nợ và lạm phát.</p>
+      <p>So sánh ba năm cuối, hoặc ba phần bằng nhau nếu kỳ ngắn hơn. Tính là giảm khi bình quân giảm hai lần liên tiếp, tổng mức giảm trên 2% và nửa cuối giai đoạn cuối vẫn đi xuống. Tuổi bắt đầu giảm tính từ đỉnh bình quân gần nhất (bỏ qua nhịp phục hồi dưới 5%) trước khi cạn tiền hoặc hết kỳ, chỉ xét trường hợp có mức giảm rõ.</p>
+      <p>Quỹ riêng chỉ bù phần thiếu, hưởng lãi tiết kiệm ở Tab 6, giả định rút không mất lãi. Tìm mức quỹ nhỏ nhất để thoát xu hướng giảm, giữ nguyên ngưỡng 2% tính bằng tiền trước khi thêm quỹ. Mức chung là số cao nhất cần dùng, không cộng các dòng với nhau. Số tiền hiển thị làm tròn lên.</p>
     </details>
   </div>
   <div class="card" style="margin-top:12px;">
@@ -900,26 +901,26 @@
 </div>
 
 <script src="core/market-history.js?v=4"></script>
-<script src="core/model.js?v=20261214-17"></script>
+<script src="core/model.js?v=20261214-18"></script>
 <script src="core/pension.js"></script>
 <script src="core/compare.js?v=20261011-96"></script>
 <script src="core/debt.js?v=20261004-94"></script>
-<script src="core/simulation.js?v=20261214-17"></script>
-<script src="core/strategy.js?v=20261214-17"></script>
-<script src="core/series.js?v=20261214-17"></script>
+<script src="core/simulation.js?v=20261214-18"></script>
+<script src="core/strategy.js?v=20261214-18"></script>
+<script src="core/series.js?v=20261214-18"></script>
 <script src="core/profiles.js"></script>
-<script src="state/defaults.js?v=20261113-4"></script>
-<script src="state/persist.js?v=20261214-17"></script>
-<script src="ui/common.js?v=20261214-17b"></script>
-<script src="ui/setup.js?v=20261214-17"></script>
+<script src="state/defaults.js?v=20261214-18"></script>
+<script src="state/persist.js?v=20261214-18"></script>
+<script src="ui/common.js?v=20261214-18"></script>
+<script src="ui/setup.js?v=20261214-18"></script>
 <script src="ui/debt.js"></script>
 <script src="ui/bhxh.js?v=20261011-96"></script>
-<script src="ui/investment.js?v=20261214-17"></script>
+<script src="ui/investment.js?v=20261214-18"></script>
 <script src="ui/strategy.js"></script>
-<script src="ui/results.js?v=20261214-17"></script>
+<script src="ui/results.js?v=20261214-18"></script>
 <script src="ui/compare.js?v=20261002-45"></script>
-<script src="ui/profiles.js?v=20261214-17"></script>
-<script src="ui/app.js?v=20261214-17"></script>
+<script src="ui/profiles.js?v=20261214-18"></script>
+<script src="ui/app.js?v=20261214-18"></script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
