@@ -278,15 +278,19 @@ function riskSummaryHtml(r){
     return '<div class="risk-row"><span>'+label+'</span><b>'+value+'</b></div>';
   }
   function share(label,x){return row(label,num(x)+' ('+pct(x/n)+')');}
+  function outcome(color,x,label){
+    return '<div class="risk-outcome"><b style="color:'+color+'">'+pct(x/n)+'</b><span>'+label+'</span></div>';
+  }
+  var enough=n-count-sale;
   var html='<div class="risk-lead" style="--risk:'+colors[level]+'"><strong>'+labels[level]+'</strong>'+
-    '<div><b>'+num(count)+' trong '+num(n)+' kịch bản ('+pct(count/n)+')</b> có ít nhất một tháng thiếu tiền.</div>';
+    '<div class="risk-outcomes">'+
+    outcome('#047857',enough,sale?'Bạn đủ tiền chi tiêu mà không cần bán thêm bất động sản.':'Bạn đủ tiền chi tiêu đến cuối kế hoạch.');
+  if(sale)html+=outcome('#946000',sale,'Bạn phải bán bất động sản ngoài kế hoạch mới đủ tiền chi tiêu.');
+  if(count)html+=outcome('#b91c1c',count,'Bạn có ít nhất một tháng không đủ tiền chi tiêu.');
+  html+='</div>';
   if(count){
-    html+='<div>Trong nhóm thiếu tiền, mỗi kịch bản thiếu trung bình <b>'+fmtTr(r.avgShortfall)+
-      '</b> theo giá hôm nay, cộng dồn trong <b>'+months(d.avgMonths)+'</b>.</div>'+
-      '<div>Ít nhất một nửa nhóm này bắt đầu thiếu tiền ở tuổi '+num(Math.floor(r.medianRunOutAge))+' hoặc sớm hơn.</div>';
-    if(d.earlyRetire>count/2)html+='<div>Khó khăn thường bắt đầu trong 10 năm đầu nghỉ hưu.</div>';
-    else if(d.beforeRetire>count/2)html+='<div>Khó khăn thường bắt đầu trước khi nghỉ hưu.</div>';
-    else if(d.later>count/2)html+='<div>Khó khăn thường bắt đầu từ năm nghỉ hưu thứ 11 trở đi.</div>';
+    html+='<div>Trong các trường hợp thiếu tiền, ít nhất một nửa bắt đầu thiếu từ '+num(Math.floor(r.medianRunOutAge))+' tuổi trở về trước.</div>'+
+      '<div>Trung bình, bạn thiếu tổng cộng <b>'+fmtTr(r.avgShortfall)+'</b> theo giá hôm nay. Các tháng thiếu tiền cộng lại khoảng <b>'+months(d.avgMonths)+'</b>.</div>';
   }
   if(d.soon/n>=.1){
     html+='<div><b>Cần xem lại sớm.</b> '+pct(d.soon/n)+' tổng số kịch bản đã thiếu tiền trong '+
@@ -294,17 +298,20 @@ function riskSummaryHtml(r){
   }else if(level<2&&sale/n>=.1){
     html+='<div>Thử bỏ chọn “Bán ngay khi thiếu tiền” ở Tab 2 để xem kế hoạch có phụ thuộc vào việc bán BĐS không.</div>';
   }else html+='<div>'+advice[level]+'</div>';
-  html+='</div><div class="risk-outcomes">'+
-    share('Đủ tiền, không bán BĐS ngoài kế hoạch',n-count-sale)+
-    share('Đủ tiền sau khi bán BĐS ngoài kế hoạch',sale)+
-    share('Có tháng thiếu tiền',count)+'</div>';
+  html+='</div><details><summary>Xem chi tiết kết quả</summary>'+
+    '<h4>Trong '+num(n)+' kịch bản đã thử</h4>'+
+    share('Đủ tiền mà không cần bán thêm bất động sản',enough);
+  if(sale)html+=share('Phải bán bất động sản ngoài kế hoạch mới đủ tiền',sale);
+  html+=share('Có ít nhất một tháng thiếu tiền',count);
   if(sale||d.soldAndShort){
     html+='<div class="hint">Mô hình giả định bán được BĐS ngay trong tháng.'+
       (d.soldAndShort?' Trong nhóm thiếu tiền, '+num(d.soldAndShort)+' kịch bản có bán BĐS ngoài kế hoạch.':'')+'</div>';
   }
-  html+='<details><summary>Thời điểm thiếu tiền và số tiền còn lại</summary>';
   if(count){
     html+='<h4>Lần đầu thiếu tiền · tính trên tất cả kịch bản</h4>';
+    if(d.earlyRetire>count/2)html+='<div>Khó khăn thường bắt đầu trong 10 năm đầu nghỉ hưu.</div>';
+    else if(d.beforeRetire>count/2)html+='<div>Khó khăn thường bắt đầu trước khi nghỉ hưu.</div>';
+    else if(d.later>count/2)html+='<div>Khó khăn thường bắt đầu từ năm nghỉ hưu thứ 11 trở đi.</div>';
     if(NOW<retire)html+=share('Trước tuổi nghỉ hưu ('+ageAt(retire)+' tuổi)',d.beforeRetire);
     if(end>retire&&NOW<retire+120)html+=share('Trong 10 năm đầu nghỉ hưu',d.earlyRetire);
     if(end>retire+120)html+=share('Từ năm nghỉ hưu thứ 11',d.later);

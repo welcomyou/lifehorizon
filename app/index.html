@@ -159,7 +159,11 @@
   #riskOut:empty{display:none;}
   .risk-lead{border-left:4px solid var(--risk);background:#f8fafc;border-radius:8px;padding:10px 14px;}
   .risk-lead strong{font-size:17px;color:var(--risk);}
-  .risk-outcomes{margin:10px 0;}
+  .risk-outcomes{margin:8px 0;display:grid;gap:5px;}
+  .risk-outcome{display:flex;align-items:baseline;gap:10px;}
+  .risk-outcome b{min-width:5em;font-variant-numeric:tabular-nums;}
+  .risk-outcome b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:6px;}
+  .risk-lead + details{margin-top:10px;}
   .risk-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:5px 0;}
   .risk-row b{white-space:nowrap;font-variant-numeric:tabular-nums;}
   #riskOut h4{margin:10px 0 4px;}
@@ -906,7 +910,7 @@
 <script src="core/profiles.js"></script>
 <script src="state/defaults.js?v=20261113-4"></script>
 <script src="state/persist.js?v=20261214-17"></script>
-<script src="ui/common.js?v=20261214-17"></script>
+<script src="ui/common.js?v=20261214-17b"></script>
 <script src="ui/setup.js?v=20261214-17"></script>
 <script src="ui/debt.js"></script>
 <script src="ui/bhxh.js?v=20261011-96"></script>

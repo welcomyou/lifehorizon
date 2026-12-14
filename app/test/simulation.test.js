@@ -1517,3 +1517,16 @@ test('first shortage buckets at 5 years, retirement and 10 years after retiremen
   near(d.avgShare,.1);near(d.avgMonths,1);
   assert.match(c.riskSummaryHtml(r),/Cần xem lại sớm/);
 });
+
+test('risk summary shows percentages first, counts in details and only relevant sale outcomes',()=>{
+  const c=fresh(10),r={n:1000,detail:{level:2,affected:241,soldToCover:0,avgMonths:68,retire:c.NOW+36},
+    medianRunOutAge:64,avgShortfall:1375000000};
+  const [main,details]=c.riskSummaryHtml(r).split('<details>');
+  assert.match(main,/75,9%/);assert.match(main,/24,1%/);
+  assert.doesNotMatch(main,/759|241|bán bất động sản|0,0%/);
+  assert.match(details,/759/);assert.match(details,/241/);
+  r.detail.soldToCover=150;
+  const withSale=c.riskSummaryHtml(r).split('<details>')[0];
+  assert.match(withSale,/60,9%/);assert.match(withSale,/15,0%.*phải bán bất động sản/);
+  assert.match(withSale,/24,1%/);
+});
