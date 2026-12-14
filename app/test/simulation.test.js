@@ -486,7 +486,7 @@ test('shortages are discounted at each month end even in compact runs',()=>{
 test('risk median uses both middle ages and averages only affected runs',()=>{
   const c=fresh(2);
   const ages=[62,64,null];
-  c.runSim=()=>{const a=ages.shift();return {years:[{end:{liquid:1}}],firstShort:a?(c.state.birthYear+a)*12:-1,realShortfall:a||0};};
+  c.runSim=()=>{const a=ages.shift();return {years:[{end:{liquid:1}}],retireIdx:c.NOW,shortMonths:a?1:0,longestShort:a?1:0,realRequired:100,firstShort:a?(c.state.birthYear+a)*12:-1,realShortfall:a||0};};
   const r=c.riskCheck(3,false,1);
   near(r.runOutRate,2/3);near(r.medianRunOutAge,63);near(r.avgShortfall,63);
 });
@@ -1473,4 +1473,47 @@ test('fixed expense: legacy state without fixedMilestones heals to [] silently, 
   assert.ok(!(c.migrationMessages||[]).some(msg=>/cố định/i.test(msg)));
   Object.assign(c.state,migrated); // mô phỏng trên bản đã heal: chỉ còn phần lạm phát
   near(c.runSim(true).months[0].expense,10e6); // fixed rỗng — expense = mốc 10tr tháng gốc
+});
+
+test('risk matrix respects agreed boundaries and the worse impact',()=>{
+  const c=context();
+  const expected=[[0,0,1,2],[0,1,2,3],[1,2,3,3],[2,3,3,4],[2,3,4,4]];
+  [.09,.10,.30,.50,.80].forEach((rate,i)=>{
+    [0,.05,.15,.31].forEach((s,j)=>assert.equal(c.riskGrade(rate,s,0),expected[i][j]));
+    [1,12,36,121].forEach((m,j)=>assert.equal(c.riskGrade(rate,0,m),expected[i][j]));
+  });
+  assert.equal(c.riskGrade(.3,.30,120),3);
+});
+test('risk counts actual short months, consecutive gaps and real spending',()=>{
+  const c=fresh(3),s=c.state;
+  s.infl=8;
+  s.milestones=[{y:0,monthly:1e6},{y:1,monthly:0}];
+  event(c,'chi',1e6,2);
+  const sim=c.runSim(false,{compact:true}),r=c.riskCheck(3,false,2);
+  assert.equal(sim.shortMonths,13);assert.equal(sim.longestShort,12);
+  near(sim.realRequired,c.runSim(false).months.reduce((v,m,i)=>v+m.ledger.plannedOut/1.08**((i+1)/12),0));
+  near(r.detail.avgShare,1);near(r.detail.avgLongest,12);near(r.detail.avgMonths,13);
+});
+test('risk distinguishes emergency sales, failed scenarios and scheduled sales',()=>{
+  const c=fresh(1),s=c.state;
+  s.milestones[0].monthly=1e7;s.landPlots=[plot()];
+  for(const meta of Object.values(s.seriesMeta))meta.sigma=0;
+  const a=c.riskCheck(3,false,12).detail;
+  assert.equal(a.soldToCover,3);assert.equal(a.affected,0);
+  s.landPlots[0].total=1e6;
+  const b=c.riskCheck(3,false,12).detail;
+  assert.equal(b.soldAndShort,3);assert.equal(b.soldToCover,0);assert.equal(b.affected,3);
+  s.milestones[0].monthly=0;s.landPlots[0].saleYear=2026;
+  const r=c.riskCheck(3,false,12);
+  assert.equal(r.detail.soldToCover,0);assert.equal(r.detail.affected,0);
+  assert.match(c.riskSummaryHtml(r),/Rủi ro thấp/);
+});
+test('first shortage buckets at 5 years, retirement and 10 years after retirement',()=>{
+  const c=fresh(20),offsets=[59,60,179,180,-1];
+  c.runSim=()=>{const m=offsets.shift();return {years:[{end:{liquid:1}}],retireIdx:c.NOW+60,
+    firstEmergencySale:-1,firstShort:m<0?-1:c.NOW+m,realRequired:100,realShortfall:10,shortMonths:1,longestShort:1};};
+  const r=c.riskCheck(5,false,1),d=r.detail;
+  assert.deepEqual([d.soon,d.beforeRetire,d.earlyRetire,d.later,d.affected],[1,1,2,1,4]);
+  near(d.avgShare,.1);near(d.avgMonths,1);
+  assert.match(c.riskSummaryHtml(r),/Cần xem lại sớm/);
 });

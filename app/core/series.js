@@ -49,6 +49,20 @@ function riskScenarioSeries(metas, years, seed, index){
     land:generateMonthly('land',metas.land,years,landSeed,makeWorld(marketSeed,years),false)
   };
 }
+// Thang tham khảo của LifeHorizon. Hàng theo tần suất, cột theo hậu quả.
+var RISK_LEVELS=[
+  [0,0,1,2],
+  [0,1,2,3],
+  [1,2,3,3],
+  [2,3,3,4],
+  [2,3,4,4]
+];
+function riskGrade(rate,share,months){
+  var frequency=rate<.1?0:rate<.3?1:rate<.5?2:rate<.8?3:4;
+  var magnitude=share<.05?0:share<.15?1:share<=.30?2:3;
+  var duration=months<12?0:months<36?1:months<=120?2:3;
+  return RISK_LEVELS[frequency][Math.max(magnitude,duration)];
+}
 function riskCheck(nRuns,withBhxh,seed){
   nRuns=nRuns||1000; withBhxh=withBhxh!==false;
   // Mỗi lượt người dùng chạy lấy seed mới. Seed tường minh chỉ phục vụ kiểm thử tái lập;
@@ -60,13 +74,36 @@ function riskCheck(nRuns,withBhxh,seed){
   }
   seed=seed>>>0;
   var liq=[], ages=[], shortTot=0, disc=Math.pow(1+state.infl/100,state.simYears);
+  var ratios=0,durations=0,runs=0,retire;
+  var d={soldToCover:0,soldAndShort:0,soon:0,beforeRetire:0,earlyRetire:0,later:0};
   for(var i=0;i<nRuns;i++){
     var sr=riskScenarioSeries(state.seriesMeta,state.simYears,seed,i);
     var sim=runSim(withBhxh,{series:sr,compact:true}), last=sim.years[sim.years.length-1];
     liq.push(last.end.liquid/disc);
-    if(sim.firstShort>=0){ ages.push(Math.floor(sim.firstShort/12)-state.birthYear); shortTot+=sim.realShortfall; }
+    retire=sim.retireIdx;
+    if(sim.firstShort<0){
+      if(sim.firstEmergencySale>=0)d.soldToCover++;
+      continue;
+    }
+    if(sim.firstEmergencySale>=0)d.soldAndShort++;
+    if(sim.firstShort<NOW+60)d.soon++;
+    if(sim.firstShort<retire)d.beforeRetire++;
+    else if(sim.firstShort<retire+120)d.earlyRetire++;
+    else d.later++;
+    ages.push(Math.floor(sim.firstShort/12)-state.birthYear);
+    shortTot+=sim.realShortfall;
+    ratios+=sim.realRequired>0?sim.realShortfall/sim.realRequired:0;
+    durations+=sim.shortMonths;
+    runs+=sim.longestShort;
   }
   liq.sort(function(a,b){return a-b;}); ages.sort(function(a,b){return a-b;});
   function quantile(p){var x=p*(liq.length-1), i=Math.floor(x);return liq[i]+(liq[Math.min(i+1,liq.length-1)]-liq[i])*(x-i);}
-  return {n:nRuns,p10:quantile(.1),p50:quantile(.5),p90:quantile(.9),runOutRate:ages.length/nRuns,medianRunOutAge:ages.length?(ages[Math.floor((ages.length-1)/2)]+ages[Math.floor(ages.length/2)])/2:null,avgShortfall:shortTot/Math.max(1,ages.length)};
+  var affected=Math.max(1,ages.length);
+  d.affected=ages.length;
+  d.avgShare=ratios/affected;
+  d.avgMonths=durations/affected;
+  d.avgLongest=runs/affected;
+  d.retire=retire;
+  d.level=riskGrade(ages.length/nRuns,d.avgShare,d.avgMonths);
+  return {detail:d,n:nRuns,p10:quantile(.1),p50:quantile(.5),p90:quantile(.9),runOutRate:ages.length/nRuns,medianRunOutAge:ages.length?(ages[Math.floor((ages.length-1)/2)]+ages[Math.floor(ages.length/2)])/2:null,avgShortfall:shortTot/Math.max(1,ages.length)};
 }

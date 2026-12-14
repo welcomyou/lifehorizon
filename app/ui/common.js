@@ -255,10 +255,67 @@ function seedMoneyGood(root){
 
 // Dùng chung cho lần chạy mới và kết quả lưu trong hồ sơ.
 function riskSummaryHtml(r){
-  var count=Math.round(r.runOutRate*r.n);
-  var text='<b>'+fmtNumVN(count,0)+' / '+fmtNumVN(r.n,0)+' kịch bản thiếu tiền ('+pct(r.runOutRate)+')</b>';
-  if(count)text+='<br>Trong nhóm thiếu tiền, mức thiếu trung bình là '+fmtTr(r.avgShortfall)+
-    ' theo giá hôm nay. Tuổi bắt đầu thiếu tiền (trung vị) là '+vnNumStr(Number(r.medianRunOutAge))+'.';
-  return text+'<br>Tiền rút được cuối kỳ theo giá hôm nay (không gồm BĐS, chưa trừ nợ)'+
-    '<br>Mức thấp <b>'+fmtTr(r.p10)+'</b> · Trung vị <b>'+fmtTr(r.p50)+'</b> · Mức cao <b>'+fmtTr(r.p90)+'</b>';
+  var d=r.detail,n=Number(r.n);
+  if(!d)return 'Thiếu dữ liệu đánh giá. Bạn nên chạy lại.';
+  var labels=['Rủi ro thấp','Cần lưu ý','Rủi ro cao','Rủi ro rất cao','Báo động'];
+  var colors=['#047857','#88620a','#b45309','#b91c1c','#701a2c'];
+  var advice=[
+    'Kiểm tra lại khi thu nhập hoặc chi tiêu thay đổi.',
+    'Xem lại khoản dự phòng cho những tháng thu không đủ chi.',
+    'Thử giảm các khoản chi có thể hoãn và kiểm tra lại.',
+    'Nên xem lại mức chi dài hạn và nguồn thu sau khi nghỉ làm.',
+    'Nên sớm rà soát các khoản chi lớn, tiền trả nợ và nguồn thu ổn định.'
+  ];
+  var level=Number(d.level),count=Number(d.affected),sale=Number(d.soldToCover);
+  var end=NOW+state.simYears*12,retire=Number(d.retire);
+  function num(x){return fmtNumVN(x,0);}
+  function months(x){
+    if(x<12)return fmtNumVN(x,Number.isInteger(x)?0:1)+' tháng';
+    var total=Math.round(x),rest=total%12;
+    return Math.floor(total/12)+' năm'+(rest?' '+rest+' tháng':'');
+  }
+  function row(label,value){
+    return '<div class="risk-row"><span>'+label+'</span><b>'+value+'</b></div>';
+  }
+  function share(label,x){return row(label,num(x)+' ('+pct(x/n)+')');}
+  var html='<div class="risk-lead" style="--risk:'+colors[level]+'"><strong>'+labels[level]+'</strong>'+
+    '<div><b>'+num(count)+' trong '+num(n)+' kịch bản ('+pct(count/n)+')</b> có ít nhất một tháng thiếu tiền.</div>';
+  if(count){
+    html+='<div>Trong nhóm thiếu tiền, mỗi kịch bản thiếu trung bình <b>'+fmtTr(r.avgShortfall)+
+      '</b> theo giá hôm nay, cộng dồn trong <b>'+months(d.avgMonths)+'</b>.</div>'+
+      '<div>Ít nhất một nửa nhóm này bắt đầu thiếu tiền ở tuổi '+num(Math.floor(r.medianRunOutAge))+' hoặc sớm hơn.</div>';
+    if(d.earlyRetire>count/2)html+='<div>Khó khăn thường bắt đầu trong 10 năm đầu nghỉ hưu.</div>';
+    else if(d.beforeRetire>count/2)html+='<div>Khó khăn thường bắt đầu trước khi nghỉ hưu.</div>';
+    else if(d.later>count/2)html+='<div>Khó khăn thường bắt đầu từ năm nghỉ hưu thứ 11 trở đi.</div>';
+  }
+  if(d.soon/n>=.1){
+    html+='<div><b>Cần xem lại sớm.</b> '+pct(d.soon/n)+' tổng số kịch bản đã thiếu tiền trong '+
+      Math.min(5,state.simYears)+' năm đầu. Hãy kiểm tra các khoản sắp đến hạn.</div>';
+  }else if(level<2&&sale/n>=.1){
+    html+='<div>Thử bỏ chọn “Bán ngay khi thiếu tiền” ở Tab 2 để xem kế hoạch có phụ thuộc vào việc bán BĐS không.</div>';
+  }else html+='<div>'+advice[level]+'</div>';
+  html+='</div><div class="risk-outcomes">'+
+    share('Đủ tiền, không bán BĐS ngoài kế hoạch',n-count-sale)+
+    share('Đủ tiền sau khi bán BĐS ngoài kế hoạch',sale)+
+    share('Có tháng thiếu tiền',count)+'</div>';
+  if(sale||d.soldAndShort){
+    html+='<div class="hint">Mô hình giả định bán được BĐS ngay trong tháng.'+
+      (d.soldAndShort?' Trong nhóm thiếu tiền, '+num(d.soldAndShort)+' kịch bản có bán BĐS ngoài kế hoạch.':'')+'</div>';
+  }
+  html+='<details><summary>Thời điểm thiếu tiền và số tiền còn lại</summary>';
+  if(count){
+    html+='<h4>Lần đầu thiếu tiền · tính trên tất cả kịch bản</h4>';
+    if(NOW<retire)html+=share('Trước tuổi nghỉ hưu ('+ageAt(retire)+' tuổi)',d.beforeRetire);
+    if(end>retire&&NOW<retire+120)html+=share('Trong 10 năm đầu nghỉ hưu',d.earlyRetire);
+    if(end>retire+120)html+=share('Từ năm nghỉ hưu thứ 11',d.later);
+    html+='<div class="hint">Chỉ tính trong kỳ mô phỏng. Riêng '+Math.min(5,state.simYears)+' năm đầu có '+num(d.soon)+' kịch bản bắt đầu thiếu tiền.</div>'+
+      '<h4>Trung bình trong nhóm thiếu tiền</h4>'+
+      row('Phần chi phí không đủ tiền trả',pct(d.avgShare))+
+      row('Tổng thời gian thiếu tiền',months(d.avgMonths)+' ('+pct(d.avgMonths/(state.simYears*12))+')')+
+      row('Đợt thiếu tiền liên tục dài nhất',months(d.avgLongest));
+  }
+  html+='<h4>Tiền có thể rút cuối kỳ · giá hôm nay</h4>'+
+    row('Mốc 10% thấp nhất',fmtTr(r.p10))+row('Mức giữa',fmtTr(r.p50))+row('Mốc 10% cao nhất',fmtTr(r.p90))+
+    '<div class="hint">Xếp tất cả kịch bản từ ít đến nhiều tiền. Các mốc trên không gồm BĐS và chưa trừ dư nợ.</div></details>';
+  return html;
 }

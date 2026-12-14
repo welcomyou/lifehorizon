@@ -141,9 +141,9 @@ function prSigHash(s){
 function profileNoteRiskRun(r, seed){
   prRiskRun = { at:new Date().toISOString(), modelVersion:MODEL_VERSION, strategyVersion:STRATEGY_ENGINE_VERSION, sig:prSigHash(stateSignature),
     n:r.n, p10:r.p10, p50:r.p50, p90:r.p90, runOutRate:r.runOutRate,
-    medianRunOutAge:r.medianRunOutAge, avgShortfall:r.avgShortfall, seed:seed||null };
+    medianRunOutAge:r.medianRunOutAge, avgShortfall:r.avgShortfall, detail:r.detail, seed:seed==null?null:seed };
 }
-function prRiskRunUsable(){ return prRiskRun && prRiskRun.modelVersion===MODEL_VERSION && prRiskRun.strategyVersion===STRATEGY_ENGINE_VERSION && prRiskRun.sig === prSigHash(stateSignature) ? prRiskRun : null; }
+function prRiskRunUsable(){ return prRiskRun && prRiskRun.detail && prRiskRun.modelVersion===MODEL_VERSION && prRiskRun.strategyVersion===STRATEGY_ENGINE_VERSION && prRiskRun.sig === prSigHash(stateSignature) ? prRiskRun : null; }
 
 /* ===== Bản nháp tự động (server-side, theo id hồ sơ đang mở) ===== */
 function prSaveDraft(){

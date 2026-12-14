@@ -16988,6 +16988,20 @@
   }
  ],
  "risk": {
+  "detail": {
+   "soldToCover": 0,
+   "soldAndShort": 0,
+   "soon": 0,
+   "beforeRetire": 0,
+   "earlyRetire": 0,
+   "later": 0,
+   "affected": 0,
+   "avgShare": 0,
+   "avgMonths": 0,
+   "avgLongest": 0,
+   "retire": 24360,
+   "level": 0
+  },
   "n": 20,
   "p10": 7683763036.005904,
   "p50": 8866476153.628632,

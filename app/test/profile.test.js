@@ -150,10 +150,10 @@ test('profile: kết quả rủi ro của engine cũ bị đánh dấu cũ, bả
   // Kết quả lưu từ v14 (bản lỗi đợt 96) — phải bị từ chối dù sig khớp
   c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:c.MODEL_VERSION, strategyVersion:14, sig:c.prSigHash('sig-demo') };
   assert.equal(c.prRiskRunUsable(), null, 'kết quả v14 phải hết hiệu lực');
-  c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:3, strategyVersion:c.STRATEGY_ENGINE_VERSION, sig:c.prSigHash('sig-demo') };
+  c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:3, strategyVersion:c.STRATEGY_ENGINE_VERSION, detail:{}, sig:c.prSigHash('sig-demo') };
   assert.equal(c.prRiskRunUsable(), null, 'kết quả mô hình trước hiệu chỉnh lịch sử phải hết hiệu lực');
   // Kết quả của engine hiện hành, sig khớp → được chấp nhận
-  c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:c.MODEL_VERSION, strategyVersion:c.STRATEGY_ENGINE_VERSION, sig:c.prSigHash('sig-demo') };
+  c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:c.MODEL_VERSION, strategyVersion:c.STRATEGY_ENGINE_VERSION, detail:{}, sig:c.prSigHash('sig-demo') };
   assert.equal(c.prRiskRunUsable(), c.prRiskRun);
   // Cùng phiên bản nhưng state đã đổi (sig lệch) → vẫn bị từ chối
   c.prRiskRun = { at:'2026-10-12T00:00:00Z', modelVersion:c.MODEL_VERSION, strategyVersion:c.STRATEGY_ENGINE_VERSION, sig:'khac' };
@@ -164,10 +164,18 @@ test('profile: kết quả rủi ro của engine cũ bị đánh dấu cũ, bả
   assert.equal(c.prRiskRunUsable(),null);
   c.prRenderRiskOut();
   assert.ok(!elements.get('riskOut').innerHTML.includes('Trung vị'));
+  c.prRiskRun = Object.assign({},run14,{strategyVersion:16});
+  assert.equal(c.prRiskRunUsable(),null);
   c.prRiskRun = run14;
   c.prRenderRiskOut();
   assert.ok(elements.get('riskOut').innerHTML.includes('nên chạy lại'), 'kết quả v14 phải kèm cảnh báo chạy lại');
-  c.prRiskRun = Object.assign({}, run14, { strategyVersion:c.STRATEGY_ENGINE_VERSION });
+  c.prRiskRun = Object.assign({}, run14, { strategyVersion:c.STRATEGY_ENGINE_VERSION, detail:{affected:0,soldToCover:0,level:0} });
   c.prRenderRiskOut();
   assert.ok(!elements.get('riskOut').innerHTML.includes('nên chạy lại'), 'kết quả phiên bản hiện hành không cảnh báo');
+  const report=require('./harness').fresh(2).riskCheck(2,true,0);
+  c.profileNoteRiskRun(report,0);
+  assert.equal(c.prRiskRunUsable().seed,0);
+  assert.deepEqual(c.prRiskRun.detail,report.detail);
+  c.prRenderRiskOut();
+  assert.ok(elements.get('riskOut').innerHTML.includes(c.riskSummaryHtml(report)));
 });

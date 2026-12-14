@@ -158,6 +158,7 @@ function runSim(withBhxh,opt){
   var plots=state.landPlots.map(function(p){var own=plotOwnIdx(p);return {id:p.id,label:p.label,ownYear:p.ownYear,own:own,baseNom:plotValue(p)*Math.pow(1+state.infl/100,own/12),area:p.area,rent:p.rent,rentVnd:p.rentVnd||0,rentFromYear:p.rentFromYear==null?null:p.rentFromYear,rentGrowth:p.rentGrowth||0,saleYear:p.saleYear,salePrice:p.salePrice,sellable:p.sellable!==false,expenses:p.expenses||[],idx:1,sold:false};});
   var boughtPlots={};(state.debts||[]).forEach(function(d){if(d.startMonth!=null&&d.plotId)boughtPlots[d.plotId]=true;});
   var debts=debtBook();
+  var realRequired=0,shortMonths=0,streak=0,longestShort=0;
   var years=[],months=[],firstShort=-1,shortfall=0,realShortfall=0,firstEmergencySale=-1,pensionGot=0,evIn=0,evOut=0,landSold=0,initial=0,curMi=0;
   /* MMF là nguồn chi trực tiếp; nhãn nguồn theo tiền đã rút từ MMF. Tiền bán tài sản nạp vào
      MMF được giữ theo nguồn cho tới khi dùng để chi, nên tái cân bằng không tự đổi màu đường NAV. */
@@ -357,9 +358,14 @@ function runSim(withBhxh,opt){
       });
     }
     var shortage=need>1e-6?need:0;
+    var priceFactor=Math.pow(1+state.infl/100,(mi+1)/12);
+    realRequired+=required/priceFactor;
+    streak=shortage?streak+1:0;
     if(shortage){
+      shortMonths++;
+      longestShort=Math.max(longestShort,streak);
       shortfall+=shortage;
-      realShortfall+=shortage/Math.pow(1+state.infl/100,(mi+1)/12);
+      realShortfall+=shortage/priceFactor;
       if(firstShort<0)firstShort=m;
     }
     var debtStep=debtApplyDues(dues,Math.min(debtDue,required-shortage));
@@ -433,7 +439,7 @@ function runSim(withBhxh,opt){
        sớm các lô còn trẻ, CP trừ phí bán; NAV (total) giữ giá trị gộp riêng — phí không bị trừ hai lần. */
     var tpNet=tp.lots.reduce(function(s,l){return s+l.principal*(l.age>=tp.minAge?1:1-tp.earlyFee);},0);
     var cpNet=a.cp*(1-(state.rates.cpSellFee||0)/100);
-    var snap={mi:mi,year:year,month:m%12+1,age:year-state.birthYear,mmf:a.mmf,tk:savings.value(),tkPrincipal:savings.principal(),tkAccrued:savings.value()-savings.principal(),tp:tp.value(),cp:a.cp,gold:chi*goldBid(ask),chi:chi,goldAsk:ask,goldBid:goldBid(ask),land:landValue(),area:plots.reduce(function(v,p){return v+(p.sold||mi<p.own?0:p.area);},0),total:ending,debt:remainingDebt,netWorth:ending-remainingDebt,liquid:a.mmf+savings.principal()+tpNet+cpNet+chi*goldBid(ask),real:ending/Math.pow(1+state.infl/100,(mi+1)/12),short:shortage,drawn:drawn,expense:expense,
+    var snap={mi:mi,year:year,month:m%12+1,age:year-state.birthYear,mmf:a.mmf,tk:savings.value(),tkPrincipal:savings.principal(),tkAccrued:savings.value()-savings.principal(),tp:tp.value(),cp:a.cp,gold:chi*goldBid(ask),chi:chi,goldAsk:ask,goldBid:goldBid(ask),land:landValue(),area:plots.reduce(function(v,p){return v+(p.sold||mi<p.own?0:p.area);},0),total:ending,debt:remainingDebt,netWorth:ending-remainingDebt,liquid:a.mmf+savings.principal()+tpNet+cpNet+chi*goldBid(ask),real:ending/priceFactor,short:shortage,drawn:drawn,expense:expense,
       /* F15/U02 — phân tách dòng thu và lệnh đầu tư của tháng để dán nhãn nguồn chi và đối chiếu */
       salary:salary,rent:rent,pension:pension,eventIn:eventIn,eventOut:eventOut,plotExp:plotExp,propertyPurchase:purchase,loanDraw:loanDraw,debtDue:debtDue,debtPaid:debtStep.paid,debtInterest:debtStep.interest+debtSaleInterest,debtPrincipal:debtStep.principal,debtPayoff:debtPayoff,phaseFrom:state.lifePlan?(currentRow?Math.floor(currentRow.from/12):null):(phase?phase.fromY:null),
       topup:topup,bought:bought,goldLeft:goldLeft,refillBySrc:refillBySrc,mmfSpentBySrc:mmfSpentBySrc,effDrawn:eff,
@@ -454,7 +460,8 @@ function runSim(withBhxh,opt){
     var flows=[['Lương hưu',y.pen],['Thu nhập',y.inc],['BĐS',y.landSold],['Thu sự kiện',y.evIn],['Khoản vay',y.loanDraw]].sort(function(a,b){return b[1]-a[1];});
     y.src=flows[0][1]>0?flows[0][0]:'Tích lũy';
   });
-  var result={years:years,months:months,shortfall:shortfall,realShortfall:realShortfall,firstEmergencySale:firstEmergencySale,firstShort:firstShort,pensionGot:pensionGot,evIn:evIn,evOut:evOut,landSold:landSold,initial:initial,initialDebt:initialDebt,retireIdx:summary.retireIdx,bhxh:summary,bhtnGot:0,lumpGot:0,doLump:false,savingsForfeited:savings.forfeited,tpRedemptionFees:tp.fees};
+  var result={realRequired:realRequired,shortMonths:shortMonths,longestShort:longestShort,
+    years:years,months:months,shortfall:shortfall,realShortfall:realShortfall,firstEmergencySale:firstEmergencySale,firstShort:firstShort,pensionGot:pensionGot,evIn:evIn,evOut:evOut,landSold:landSold,initial:initial,initialDebt:initialDebt,retireIdx:summary.retireIdx,bhxh:summary,bhtnGot:0,lumpGot:0,doLump:false,savingsForfeited:savings.forfeited,tpRedemptionFees:tp.fees};
   result.strategyStats=strategyStats;return result;
 }
 /* ===== Đường so sánh "Nếu 100% tài khoản là tiết kiệm" (Tab 7) =====

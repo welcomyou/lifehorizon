@@ -2,7 +2,7 @@
 // - Điều hướng (index.html): mạng trước để luôn dùng bản mới, offline dùng cache
 // - File tĩnh (js/icon/manifest): cache-first stale-while-revalidate
 //   (script có ?v=… đổi mỗi bản deploy → tự tải bản mới, không kẹt cache cũ)
-const VERSION = 'v1.0.1';
+const VERSION = 'v1.0.2';
 const CACHE = `lifehorizon-${VERSION}`;
 const PRECACHE = [
   './',
@@ -33,6 +33,16 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+
+  // Không lưu API hồ sơ. Khi chạy bằng .bat, luôn đọc mã từ máy chủ local.
+  if (url.pathname.startsWith('/api/')) return;
+  if (['localhost','127.0.0.1'].includes(url.hostname) && e.request.destination === 'script') {
+    e.respondWith(fetch(e.request, {cache:'no-cache'}).then(async res => {
+      if(res.ok) await (await caches.open(CACHE)).put(e.request,res.clone()).catch(()=>{});
+      return res;
+    }).catch(()=>caches.match(e.request).then(hit=>hit||Response.error())));
+    return;
+  }
 
   // Điều hướng: mạng trước, offline rơi về bản cache
   if (e.request.mode === 'navigate') {
