@@ -4,7 +4,7 @@
    Quy tắc mô hình: xem AGENTS.md mục 5. */
 /* Equity and gold use historical blocks. Property uses bounded synthetic regimes.
    CAGR is central log growth; sigma scales monthly volatility before tail compression. */
-var MODEL_VERSION = 4;
+var MODEL_VERSION = 5;
 var SERIES_KEYS = ['gold', 'cp', 'land'];
 function mulberry32(a){ return function(){ a|=0; a=(a+0x6D2B79F5)|0; var t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
 function gauss(rnd){ return Math.sqrt(-2*Math.log(Math.max(rnd(),1e-12)))*Math.cos(2*Math.PI*rnd()); }
@@ -47,7 +47,7 @@ var MARKET_BOUNDS = {
   gold: {month:[Math.log(.82),Math.log(1.30)], year:[Math.log(.60),Math.log(2.20)]},
   land: {month:[Math.log(.88),Math.log(1.13)], year:[Math.log(.65),Math.log(1.50)]}
 };
-var MAX_MARKET_SCALE=1.25;
+var GOLD_MAX_SCALE=1.25;
 var MIN_BLOCK_MONTHS=24, MAX_BLOCK_MONTHS=48;
 function prepareMarketTape(tape){
   var parts=tape.from.split('-');
@@ -153,7 +153,53 @@ function boundMarketMonths(key, cagr, logs){
   return monthly.map(Math.expm1);
 }
 function marketSigmaLimit(key){
-  return MARKET_STATS[key]?MARKET_STATS[key].vol*MAX_MARKET_SCALE:Infinity;
+  return key==='gold'?MARKET_STATS.gold.vol*GOLD_MAX_SCALE:Infinity;
+}
+// Giữ các cụm biến động lịch sử. Bù phần bị nén trên mẫu chung, không ép từng đường rủi ro.
+var equityCalibration=null;
+function equityShocks(count,seed){
+  var shocks=[],stats=MARKET_STATS.cp;
+  makeMarketBlocks(count,seed).forEach(function(entry){
+    var block=entry.cp;
+    for(var j=0;j<entry.length;j++)shocks.push((block.tape.deviations[block.offset+j]-stats.mean)/stats.vol);
+  });
+  return shocks;
+}
+function equityPath(shocks,cagr,offset,scale){
+  return boundMarketMonths('cp',cagr,shocks.map(function(z){return offset+scale*z;}));
+}
+function equityParameters(meta){
+  var cagr=meta.cagr,sigma=meta.sigma,last=equityCalibration;
+  if(last&&last.cagr===cagr&&last.sigma===sigma)return last;
+  var shocks=equityShocks(12000,20261219);
+  var mean=shocks.reduce(function(s,z){return s+z;},0)/shocks.length;
+  var norm=Math.sqrt(12*shocks.reduce(function(s,z){return s+(z-mean)*(z-mean);},0)/shocks.length);
+  shocks=shocks.map(function(z){return (z-mean)/norm;});
+  var drift=Math.log1p(cagr)/12,offset=drift,scale=sigma;
+  for(var i=0;i<10;i++){
+    var path=equityPath(shocks,cagr,offset,scale);
+    var delta=drift-Math.log1p(seriesCAGR(path)),vol=annualizedVol(path);
+    if(Math.abs(delta)<.00001&&Math.abs(vol-sigma)<.0005)break;
+    if(!vol)break;
+    offset+=delta;
+    scale*=sigma/vol;
+  }
+  return equityCalibration={cagr:cagr,sigma:sigma,offset:offset,scale:scale};
+}
+function generateEquity(meta,years,seed,fitted){
+  if(!meta.sigma)return Array(years*12).fill(Math.expm1(Math.log1p(meta.cagr)/12));
+  var p=equityParameters(meta),shocks=equityShocks(years*12,seed);
+  var scale=p.scale,best,error=Infinity;
+  for(var i=0;i<12;i++){
+    var path=equityPath(shocks,meta.cagr,p.offset,scale);
+    if(!fitted)return path;
+    path=boundFittedMarketPath('cp',fitCAGR(path,meta.cagr),meta.cagr);
+    var vol=annualizedVol(path),gap=Math.abs(vol-meta.sigma);
+    if(gap<error){error=gap;best=path;}
+    if(gap<.001||vol<1e-10)break;
+    scale*=Math.min(2,meta.sigma/vol);
+  }
+  return best;
 }
 function sampleMarketReturns(key, meta, years, seed){
   var count=years*12, logs=[], drift=Math.log1p(meta.cagr)/12;
@@ -185,7 +231,8 @@ function boundFittedMarketPath(key, months, cagr){
 }
 function generateMonthly(key, meta, years, seed, world, forceCAGR){
   if(!isFinite(meta.cagr)||meta.cagr<=-1||!isFinite(meta.sigma)||meta.sigma<0) throw new Error('Tham số lợi suất không hợp lệ.');
-  if(key==='cp'||key==='gold'){
+  if(key==='cp')return generateEquity(meta,years,seed,forceCAGR!==false);
+  if(key==='gold'){
     var history=sampleMarketReturns(key,meta,years,seed);
     if(forceCAGR===false)return history;
     return boundFittedMarketPath(key,fitCAGR(history,meta.cagr),meta.cagr);

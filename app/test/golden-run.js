@@ -74,6 +74,7 @@ function fingerprint() {
   c.state.series = require('./golden-saved-series.json');
   const sim = c.runSim(true);
   const risk = c.riskCheck(20, true, 0); // Seed cố định để đối chiếu mô hình rủi ro hiện hành.
+  risk.detail.capital = c.capitalSearch(risk, true, 0);
   return {
     months: sim.months,
     years: sim.years,

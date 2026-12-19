@@ -5,7 +5,6 @@
    ĐỌC state + DOM; GHI state qua handler change/✕ (đóng danh tính đối tượng — R03); vẽ lại qua
    scheduleRefresh/refresh. Ô tiền theo chính sách ba tầng của ui/common.js. */
 function readInputs(){
-  state.riskSellEarly=$('riskSellEarly').checked;
   var nextStart=parseYM($('startMonth').value);
   if(isFinite(nextStart)&&isFinite(NOW)&&nextStart!==NOW&&state.lifePlan){var delta=nextStart-NOW;lifeRows(state.lifePlan).forEach(function(r){r.from+=delta;if(r.income)r.income.anchor+=delta;});}
   state.startMonth=nextStart; if(isFinite(state.startMonth))NOW=state.startMonth;
@@ -115,7 +114,7 @@ function renderAssetLabels(){
   state.landPlots.forEach(function(p){ if(plotOwnIdx(p)===0) landV += plotValue(p); });
   var g = (state.goldChi||0)*goldBid(state.goldPrice||0);
   var tot = state.assets.mmf + state.assets.tk + state.assets.tp + state.assets.cp + g + landV;
-  $('aTitle').innerHTML = 'Tài sản thanh khoản cao — tổng '+fmtTr(tot-landV);
+  $('aTitle').innerHTML = 'Tài sản thanh khoản hiện có — tổng '+fmtTr(tot-landV);
   /* % mỗi nhóm trên TỔNG tài sản hiện tại (gồm cả BĐS đã sở hữu) — cập nhật theo refresh */
   function pct(v){ return tot>0 ? ' <span class="apct">'+vnNumStr(Math.round(v/tot*1000)/10)+'%</span>' : ''; }
   $('lbMMF').innerHTML = 'Quỹ MMF'+pct(state.assets.mmf);
@@ -126,6 +125,7 @@ function renderAssetLabels(){
   $('goldSellNote').innerHTML='Giá bán vàng ước tính: <b>'+fmtMoney(goldBid(state.goldPrice))+'</b> đ/chỉ · chỉnh chênh lệch mua–bán ở Tab 6.';
 }
 var PCOLORS=['pc0','pc1','pc2','pc3','pc4','pc5','pc6','pc7'];
+function plotYearText(v){return finiteNumber(v)?String(v):'';}
 function renderPlots(){
   /* Tab 2 · mục Bất động sản — mỗi BĐS MỘT KHUNG viền màu riêng (phân biệt nhanh các BĐS):
      dòng 1 tên + “Có thể bán”; dòng 2 diện tích · năm sở hữu · giá trị; dòng 3 cho thuê (giá thuê
@@ -135,29 +135,40 @@ function renderPlots(){
   state.landPlots.forEach(function(p,i){
     var dis=p.rent?'':' disabled';
     var k=plotOwnIdx(p)/12;
+    var linked=state.debts.find(function(d){return d.plotId===p.id;});
+    var mode=plotAcquisitionChoice(p);
+    var choices=[['cash','Mua bằng tiền tự có'],['loan','Mua có vay'],['gift','Được cho, thừa kế']];
+    var acquisition='<div><label for="acq-'+i+'">Hình thức sở hữu</label><select id="acq-'+i+'" data-f="acquisition" data-i="'+i+'">'+choices.map(function(c){
+      return '<option value="'+c[0]+'"'+(mode===c[0]?' selected':'')+'>'+c[1]+'</option>';
+    }).join('')+'</select></div>';
+    var loanHint=linked?'Khoản vay liên kết: '+esc(linked.label):
+      k>0&&mode==='loan'?'Chọn BĐS này ở mục Liên kết BĐS bên dưới. Tháng giải ngân sẽ tự đặt theo năm sở hữu.':'';
     var totFv=plotValue(p)*Math.pow(1+state.infl/100,k);
+    if(k>0&&linked&&linked.startMonth!=null&&linked.amount>totFv)loanHint+=' · Vay vượt giá mua, phần dư vào tiền mặt.';
     var saleFv=(p.salePrice!=null&&p.saleYear!=null)?p.salePrice*Math.pow(1+state.infl/100,(p.saleYear*12+11-NOW)/12):0;
     var expH=(p.expenses||[]).length?'<div class="pexprow head"><div>Năm</div><div>Nội dung</div><div>Số tiền (giá hiện tại)</div><div></div></div>':'<div class="hint" style="margin:2px 0 4px;">Chưa có khoản nào.</div>';
     (p.expenses||[]).forEach(function(x,ei){
       var xf=(x.amount||0)*Math.pow(1+state.infl/100,(x.y*12+11-NOW)/12);
       expH+='<div class="pexprow" data-o="'+objToken(x)+'">'+
-        '<div><span class="pexp-mobile-label">Năm</span><input type="text" inputmode="numeric" class="num" aria-label="Năm chi phí BĐS '+(i+1)+'" value="'+x.y+'" data-f="expY" data-i="'+i+'" data-ei="'+ei+'" title="Phát sinh cuối tháng 12 năm này'+(xf>0?' — ≈ '+fmtTr(xf)+' giá trị tương lai':'')+'"></div>'+
+        '<div><span class="pexp-mobile-label">Năm</span><input type="text" inputmode="numeric" class="num" aria-label="Năm chi phí BĐS '+(i+1)+'" value="'+plotYearText(x.y)+'" data-f="expY" data-i="'+i+'" data-ei="'+ei+'" title="Phát sinh cuối tháng 12 năm này'+(xf>0?' — ≈ '+fmtTr(xf)+' giá trị tương lai':'')+'"></div>'+
         '<div><span class="pexp-mobile-label">Nội dung</span><input type="text" aria-label="Nội dung chi phí BĐS '+(i+1)+'" value="'+esc(x.label||'')+'" placeholder="Ví dụ: sửa chữa" data-f="expL" data-i="'+i+'" data-ei="'+ei+'"></div>'+
         '<div><span class="pexp-mobile-label">Số tiền (giá hiện tại)</span><input type="text" inputmode="numeric" class="money" aria-label="Số tiền chi phí BĐS '+(i+1)+'" value="'+fmtMoney(x.amount||0)+'" data-f="expA" data-i="'+i+'" data-ei="'+ei+'" title="Theo giá hiện tại'+(xf>0?' — ≈ '+fmtTr(xf)+' khi phát sinh':'')+'"></div>'+
         '<div><button class="del" data-f="expDel" data-i="'+i+'" data-ei="'+ei+'" aria-label="Xóa hạng mục chi phí '+(ei+1)+' của BĐS '+(i+1)+'">✕</button></div></div>';
     });
     h+='<div class="property-card '+(PCOLORS[i%PCOLORS.length])+'" data-o="'+objToken(p)+'">'+
       '<div class="prow1"><div><label>Tên bất động sản</label><input aria-label="Tên BĐS '+(i+1)+'" value="'+esc(p.label)+'" data-f="label" data-i="'+i+'"></div>'+
-      '<label class="pchk" style="margin:0 0 4px;" title="Cho phép bán sớm khi tài sản thanh khoản cạn. Năm bán đã nhập vẫn được thực hiện."><input type="checkbox"'+(p.sellable===false?'':' checked')+' data-f="sellable" data-i="'+i+'">Bán ngay khi thiếu tiền</label>'+
+      '<label class="pchk" style="margin:0 0 4px;" title="Áp dụng cho cả hai chế độ mô phỏng. Bỏ chọn vẫn bán đúng lịch."><input type="checkbox"'+(p.sellable===false?'':' checked')+' data-f="sellable" data-i="'+i+'">Cho phép bán sớm nếu dự báo thiếu tiền trong 12 tháng tới</label>'+
       '<button class="del" data-i="'+i+'" aria-label="Xóa BĐS '+(i+1)+'">✕</button></div>'+
       '<div class="row property-values"><div><label>Diện tích m²</label><input type="text" inputmode="decimal" class="num" aria-label="Diện tích BĐS '+(i+1)+'" value="'+vnNumStr(p.area)+'" data-f="area" data-i="'+i+'"></div>'+
-      '<div><label>Năm sở hữu</label><input type="text" inputmode="numeric" class="num" aria-label="Năm sở hữu BĐS '+(i+1)+'" value="'+(p.ownYear==null?'':p.ownYear)+'" placeholder="Đã có" data-f="ownYear" data-i="'+i+'" title="Để trống nếu đã có. Trước năm sở hữu chưa tính tài sản, tiền thuê hay chi phí."></div>'+
+      acquisition+
+      '<div><label>Năm sở hữu</label><input type="text" inputmode="numeric" class="num" aria-label="Năm sở hữu BĐS '+(i+1)+'" value="'+plotYearText(p.ownYear)+'" placeholder="Đã có" data-f="ownYear" data-i="'+i+'" title="Để trống nếu đã có. Trước năm sở hữu chưa tính tài sản, tiền thuê hay chi phí."></div>'+
       '<div><label>Giá trị (giá hiện tại)</label><input class="money" inputmode="numeric" aria-label="Giá trị BĐS '+(i+1)+'" value="'+fmtMoney(plotValue(p))+'" data-f="total" data-i="'+i+'" title="Theo giá hiện tại'+(k>0?' — quy đổi ≈ '+fmtTr(totFv)+' tại năm bắt đầu sở hữu (đã gồm lạm phát '+vnNumStr(state.infl)+'%/năm)':'')+'. Sau đó giá đi theo chuỗi BĐS ở Tab 6."></div></div>'+
+      (loanHint?'<div class="hint">'+loanHint+'</div>':'')+
       '<div class="row property-rent"><label class="pchk" style="margin:0 0 4px;"><input type="checkbox"'+(p.rent?' checked':'')+' data-f="rent" data-i="'+i+'">Cho thuê</label>'+
       '<div><label>Giá cho thuê/tháng</label><input type="text" inputmode="numeric" class="money" aria-label="Giá cho thuê BĐS '+(i+1)+'" value="'+fmtMoney(p.rentVnd||0)+'" placeholder="đ/tháng"'+dis+' data-f="rentVnd" data-i="'+i+'" title="Tiền thuê ròng theo giá hiện tại; tăng theo lạm phát đến khi cho thuê, sau đó theo Tăng cho thuê %/năm."></div>'+
       '<div><label>Tăng cho thuê %/năm</label><input type="text" inputmode="decimal" class="num" value="'+vnNumStr(p.rentGrowth===undefined?2:p.rentGrowth)+'"'+dis+' data-f="rentGrowth" data-i="'+i+'"></div>'+
-      '<div><label>Cho thuê từ năm</label><input type="text" inputmode="numeric" class="num" aria-label="Năm bắt đầu cho thuê BĐS '+(i+1)+'" value="'+(p.rentFromYear==null?'':p.rentFromYear)+'" placeholder="Ngay khi có BĐS"'+dis+' data-f="rentFromYear" data-i="'+i+'" title="Để trống nếu cho thuê ngay khi sở hữu; trước đó chưa có tiền thuê."></div>'+
-      '<div><label>Năm bán</label><input type="text" inputmode="numeric" class="num" aria-label="Năm bán BĐS '+(i+1)+'" value="'+(p.saleYear===null?'':p.saleYear)+'" placeholder="Không hẹn bán" data-f="saleYear" data-i="'+i+'" title="Bán cuối tháng 12; tiền thuê dừng từ tháng sau. Để trống nếu chưa hẹn bán."></div>'+
+      '<div><label>Cho thuê từ năm</label><input type="text" inputmode="numeric" class="num" aria-label="Năm bắt đầu cho thuê BĐS '+(i+1)+'" value="'+plotYearText(p.rentFromYear)+'" placeholder="Ngay khi có BĐS"'+dis+' data-f="rentFromYear" data-i="'+i+'" title="Để trống nếu cho thuê ngay khi sở hữu; trước đó chưa có tiền thuê."></div>'+
+      '<div><label>Năm bán</label><input type="text" inputmode="numeric" class="num" aria-label="Năm bán BĐS '+(i+1)+'" value="'+plotYearText(p.saleYear)+'" placeholder="Không hẹn bán" data-f="saleYear" data-i="'+i+'" title="Bán cuối tháng 12; tiền thuê dừng từ tháng sau. Để trống nếu chưa hẹn bán."></div>'+
       '<div><label>Giá bán (giá hiện tại)</label><input class="money" inputmode="numeric" aria-label="Giá bán BĐS '+(i+1)+'" value="'+(p.salePrice===null?'':fmtMoney(p.salePrice))+'" data-f="salePrice" data-i="'+i+'" title="Giá bán theo giá hiện tại — mô phỏng tự nhân lạm phát tới tháng bán'+(saleFv>0?' (≈ '+fmtTr(saleFv)+' lúc bán)':'')+'. Để trống: bán theo giá mô phỏng tại tháng bán."></div></div>'+
       '<div class="pexp"><div class="pexpt">Chi phí sửa chữa, duy tu, bảo trì, đầu tư thêm</div><div class="hint" style="margin:0 0 4px;">Đây là chi phí (sự kiện chi trong tương lai), không làm tăng/giảm giá trị bất động sản.</div><div class="pexpwrap">'+expH+'</div>'+
       '<button class="btn mini ghost" data-f="addExp" data-i="'+i+'">＋ Thêm hạng mục</button></div></div>';
@@ -174,13 +185,49 @@ function renderPlots(){
         refresh(false);
       };return;}
       var p=plotOf(el);   /* R03: đóng danh tính lúc gắn handler */
+      if(['ownYear','rentFromYear','saleYear','expY'].indexOf(f)>=0){
+        var row=el.closest('.row,.pexprow'),note=row.nextElementSibling;
+        if(!note||!note.classList.contains('year-warning')){
+          note=document.createElement('div');
+          note.className='year-warning';note.setAttribute('role','alert');row.after(note);
+        }
+        el.oninput=function(){
+          var v=el.value.trim(),bad=(v!==''||f==='expY')&&(!/^\d{4}$/.test(v)||+v<1900||+v>2200);
+          el.setAttribute('aria-invalid',String(bad));
+          note.textContent=row.querySelector('[aria-invalid="true"]')?'Nhập năm gồm 4 chữ số, ví dụ 2030, không nhập số năm.':'';
+        };
+        el.oninput();
+      }
       el.onchange=function(){
         if(state.landPlots.indexOf(p)<0)return;
+        if(['ownYear','rentFromYear','saleYear','expY'].indexOf(f)>=0){
+          el.value=el.value.trim();
+          if(el.value!==''&&!/^\d{1,4}$/.test(el.value)){
+            el.value=el.defaultValue;el.oninput();
+            appDialog({title:'Năm không hợp lệ',html:'Nhập năm gồm 4 chữ số, ví dụ 2030.',okText:'Đã hiểu'});
+            return;
+          }
+        }
         var x=null;
         if(el.dataset.ei!==undefined)x=(p.expenses||[])[+el.dataset.ei];
         if(f==='label')p.label=el.value;
         else if(f==='sellable')p.sellable=el.checked;
-        else if(f==='ownYear')p.ownYear=el.value===''?null:numParseVN(el.value);
+        else if(f==='ownYear'){
+          p.acquisition=plotAcquisitionChoice(p);
+          p.ownYear=el.value===''?null:numParseVN(el.value);
+          if(plotOwnIdx(p)>0&&Number.isInteger(p.ownYear)&&p.ownYear<=2200){
+            state.debts.forEach(function(d){if(d.plotId===p.id&&p.acquisition==='loan')d.startMonth=p.ownYear*12;});
+          }
+        }
+        else if(f==='acquisition'){
+          var loan=state.debts.find(function(d){return d.plotId===p.id;});
+          if(loan&&el.value!=='loan'){
+            el.value=plotAcquisitionChoice(p);
+            appDialog({title:'BĐS đang gắn khoản vay',html:'Hãy bỏ liên kết với khoản vay <b>'+esc(loan.label)+'</b> trước khi đổi hình thức sở hữu.',okText:'Đã hiểu'});
+            return;
+          }
+          p.acquisition=el.value;
+        }
         else if(f==='saleYear')p.saleYear=el.value===''?null:numParseVN(el.value);
         else if(f==='salePrice')p.salePrice=el.value===''?null:moneyVal(el);
         else if(f==='total')p.total=moneyVal(el);
@@ -208,9 +255,16 @@ function renderPlots(){
       }
       bindDel(b, function(){
         blurActiveIn(box);
-        /* ✕ xóa CẢ bất động sản (giá trị + cho thuê + chi phí) — xác nhận rõ, không hoàn tác được */
-        appDialog({ title:'Xóa bất động sản?', html:'Xóa <b>'+esc(p.label||'BĐS không tên')+'</b> — mất cả giá trị tài sản, dòng tiền cho thuê lẫn danh mục chi phí của BĐS này. Thao tác không hoàn tác được; cân nhắc chỉ bỏ chọn “Cho thuê” nếu chỉ muốn ngừng cho thuê.', okText:'Xóa bất động sản', cancelText:'Giữ lại' })
-          .then(function(ok){ if(ok){ var idx=state.landPlots.indexOf(p); if(idx>=0){ state.landPlots.splice(idx,1); refresh(); } } });
+        var loans=state.debts.filter(function(d){return d.plotId===p.id;});
+        var msg='Xóa <b>'+esc(p.label||'BĐS không tên')+'</b> cùng tiền thuê và các chi phí liên quan.';
+        if(loans.length)msg+='<p>Khoản vay liên kết: '+loans.map(function(d){return esc(d.label);}).join(', ')+'. Mặc định giữ khoản vay và bỏ liên kết.</p><label class="pchk remove-plot-loans"><input type="checkbox" id="removePlotLoans"> Xóa cả khoản vay liên kết</label>';
+        appDialog({title:'Xóa bất động sản?',html:msg,okText:'Xóa bất động sản',cancelText:'Giữ lại'}).then(function(ok){
+          var idx=state.landPlots.indexOf(p);
+          if(!ok||idx<0)return;
+          if(loans.length&&$('removePlotLoans').checked)state.debts=state.debts.filter(function(d){return loans.indexOf(d)<0;});
+          else loans.forEach(function(d){d.plotId=null;});
+          state.landPlots.splice(idx,1);refresh();
+        });
       });
     });
   });
@@ -230,9 +284,9 @@ function renderMilestones(){
 }
 function renderMilestoneBox(boxId, getList, anchorLock){
   /* Cột tương lai của chi tiêu theo lạm phát = mức nhập theo giá hiện tại × (1+lạm phát)^năm thứ.
-     Chi phí cố định giữ nguyên số tiền thực trả và không có cột quy đổi. */
-  var list = getList(), moneyHead = anchorLock ? 'Chi phí mỗi tháng (hiện tại)' : 'Chi phí mỗi tháng (số tiền thực trả)',
-      moneyTip = anchorLock ? 'Nhập theo giá hiện tại; lạm phát tính từ tháng bắt đầu mô phỏng' : 'Số tiền thực trả, giữ nguyên đến mốc kế';
+     Chi phí cố định giữ nguyên số tiền mỗi tháng và không có cột quy đổi. */
+  var list = getList(), moneyHead = anchorLock ? 'Chi phí mỗi tháng (hiện tại)' : 'Chi phí cố định mỗi tháng',
+      moneyTip = anchorLock ? 'Nhập theo giá hiện tại; lạm phát tính từ tháng bắt đầu mô phỏng' : 'Số tiền mỗi tháng giữ nguyên đến mốc kế, kể cả khi có lạm phát';
   var rowClass=anchorLock?' expense-growth-row':'',futureHead=anchorLock?'<div>Chi phí mỗi tháng (tương lai)</div>':'';
   var h = '<div class="msrow head'+rowClass+'"><div>Năm thứ</div><div>Năm</div><div>Giai đoạn</div><div>'+moneyHead+'</div>'+futureHead+'<div></div></div>';
   list.forEach(function(ms, i){
@@ -313,7 +367,7 @@ function renderEvents(kind, boxId){
    thúc XÁC ĐỊNH muộn nhất, không sớm hơn năm hiện tại; nếu có dòng mở “đến nghỉ hưu” thì nhảy qua
    khoảng hiệu lực của nó (đến hết tháng đủ tuổi nghỉ hưu người chính) kẻo gợi ý năm tạo pha chồng
    lấn — số liệu gợi ý sẵn, người dùng sửa trực tiếp ngay trên dòng. */
-function newPlot(){ return {id:'property-'+Date.now()+'-'+Math.random().toString(36).slice(2), label:'BĐS '+(state.landPlots.length+1), ownYear:null, area:100, total:2500000000, sellable:true, saleYear:null, salePrice:null, rent:false, rentVnd:0, rentFromYear:null, rentGrowth:2, expenses:[]}; }
+function newPlot(){ return {id:'property-'+Date.now()+'-'+Math.random().toString(36).slice(2), label:'BĐS '+(state.landPlots.length+1), ownYear:null, area:100, total:2500000000, sellable:false, saleYear:null, salePrice:null, rent:false, rentVnd:0, rentFromYear:null, rentGrowth:2, expenses:[]}; }
 $('addPlot').onclick = function(){ state.landPlots.push(newPlot()); refresh(false); };
 $('addMs').onclick = function(){ var y=1;while(state.milestones.some(function(m){return m.y===y;}))y++;state.milestones.push({y:y, label:'Mốc mới', monthly:10000000}); state.milestones.sort(function(a,b){ return a.y-b.y; }); refresh(false); };
 /* Khoản cố định mới mặc định 0 đ nằm SAU mốc cuối cùng của nhóm — đúng quy ước "thêm mốc 0 ở cuối để

@@ -82,13 +82,14 @@ function setMoneyBad(el,why){
    "2,000,000" = 2 triệu (kiểu EN, đủ nhóm 3 chữ số); nhận dấu -, +; sai cú pháp → NaN.
    numVal = numParseVN của el.value (ô class="num"); vnNumStr hiển thị ngược lại: , thập phân,
    . nhóm ngàn chỉ khi phần nguyên ≥ 10.000 để năm/tháng/tuổi không thành "2.052". */
-function numParseVN(v){
+function numParseVN(v,integer){
   var s=String(v==null?'':v).replace(/\s/g,'');
   if(s==='')return 0;
   var neg=s.charAt(0)==='-';
   if(neg||s.charAt(0)==='+')s=s.slice(1);
   if(!/^[0-9.,]+$/.test(s))return NaN;
-  if(s.indexOf(',')>=0){
+  if(!integer&&/^\d*[.,]\d+$/.test(s))s=s.replace(',','.');
+  else if(s.indexOf(',')>=0){
     if(s.indexOf('.')<0&&/^\d{1,3}(,\d{3})+$/.test(s))s=s.replace(/,/g,'');
     else s=s.replace(/\./g,'').replace(/,/g,'.');
   }else if(s.indexOf('.')>=0){
@@ -99,7 +100,7 @@ function numParseVN(v){
   var n=parseFloat(s);
   return isFinite(n)?(neg?-n:n):NaN;
 }
-function numVal(el){ return numParseVN(el&&el.value!==undefined?el.value:el); }
+function numVal(el){ return numParseVN(el&&el.value!==undefined?el.value:el,el&&el.inputMode==='numeric'); }
 function vnNumStr(v){
   if(!isFinite(v))return '';
   var r=Math.round(v*1e6)/1e6, neg=r<0, a=String(Math.abs(r)), ip=a, dp='';
@@ -261,37 +262,41 @@ function riskSummaryHtml(r){
     return '<div class="risk-row"><span>'+label+'</span><b>'+value+'</b></div>';
   }
   function age(x){return x==null?'Chưa rõ':vnNumStr(Number(x))+' tuổi';}
-  function money(x){
-    if(x==null||!Number.isFinite(x))return 'Chưa tìm được mức phù hợp';
-    if(x<1e6)return fmtMoney(Math.ceil(x))+' đ';
-    var unit=x>=1e9?1e9:1e6;
-    return '<span title="'+fmtMoney(Math.ceil(x))+' đ">'+fmtNumVN(Math.ceil(x*100/unit)/100,2)+(unit===1e9?' tỷ đ':' triệu đ')+'</span>';
-  }
   var html='<div class="risk-lead"><strong>Đến '+age(ageAt(NOW+state.simYears*12-1))+'</strong>'+
     row('Tài sản tăng hoặc đi ngang',pct((d.rising+d.steady)/n))+
     row('Tài sản giảm dần nhưng vẫn đủ chi',pct(d.declining/n))+
-    row('Đã cạn tiền chi tiêu từ trước',pct(d.affected/n))+'</div>';
+    row('Không đủ chi theo kế hoạch',pct(d.affected/n))+'</div>';
+  html+='<div class="hint">'+fmtMoney(n-d.affected)+'/'+fmtMoney(n)+' kịch bản đủ chi'+
+    (d.soldToCover?', trong đó '+fmtMoney(d.soldToCover)+' kịch bản đã bán BĐS sớm để tránh thiếu tiền':'')+'. ';
+  var span=trendMonths(state.simYears*12),years=Math.floor(span/12),months=span%12;
+  var duration=[years?years+' năm':'',months?months+' tháng':''].filter(Boolean).join(' ');
+  if(n>d.affected)html+='Trong '+duration+' cuối của '+state.simYears+' năm, tài sản ròng sau lạm phát tăng ở '+fmtMoney(d.rising)+' kịch bản đủ chi, đi ngang ở '+fmtMoney(d.steady)+' và giảm ở '+fmtMoney(d.declining)+'.';
+  html+='</div>';
   if(d.declining||d.affected){
-    html+='<h4>Độ tuổi trung bình</h4>';
-    if(d.declining)html+=row('Nhóm giảm dần · Trung bình tuổi mà tài sản bắt đầu giảm',age(d.declineAge));
-    if(d.affected)html+=row('Nhóm cạn tiền · Trung bình tuổi mà tài sản bắt đầu giảm',age(d.beforeGapAge))+
-      row('Nhóm cạn tiền · Trung bình tuổi cạn tiền chi tiêu',age(d.emptyAge));
+    html+='<h4>Độ tuổi trung bình trong</h4>';
+    if(d.declining)html+=row('Nhóm kịch bản tài sản giảm dần · Trung bình tuổi mà tài sản bắt đầu giảm',age(d.declineAge));
+    if(d.affected)html+=row('Nhóm kịch bản không đủ chi · Trung bình tuổi mà tài sản bắt đầu giảm',age(d.beforeGapAge))+
+      row('Nhóm kịch bản không đủ chi · Trung bình tuổi bắt đầu thiếu tiền',age(d.emptyAge));
   }
-  if(d.onsetCounts){
-    var notes=[];
-    if(d.onsetCounts[0]<d.declining)notes.push(d.onsetCounts[0]+'/'+d.declining+' trường hợp giảm dần');
-    if(d.onsetCounts[1]<d.affected)notes.push(d.onsetCounts[1]+'/'+d.affected+' trường hợp cạn tiền');
-    if(notes.length)html+='<div class="hint">Xác định được tuổi bắt đầu giảm ở '+esc(notes.join(' và '))+'.</div>';
-  }
-  html+='<h4>Cần dành thêm bao nhiêu ngay hôm nay?</h4>'+
-    row('Không cạn tiền và tránh xu hướng giảm · Trung bình cần thêm',money(d.reserveMean))+
-    row('Đảm bảo không cạn tiền trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.cashMax))+
-    row('Tài sản duy trì hoặc tăng vào cuối kỳ trong cả '+fmtNumVN(n,0)+' kịch bản',money(d.reserveMax));
-  if(d.limitingLoss&&d.reserveMax>2*d.cashMax){
-    html+='<div class="hint">Mức cuối cao vì có kịch bản tài sản ròng giảm ước tính '+
-      fmtTr(d.limitingLoss)+'/năm trong '+Math.min(5,state.simYears)+' năm cuối.</div>';
-  }
-  if(d.reserveMax==null)html+='<div class="hint">Chưa thể bù xu hướng giảm bằng quỹ dự phòng với lãi suất này.</div>';
-  html+='<div class="hint">Quỹ riêng hưởng lãi '+vnNumStr(state.rates.tk)+'%/năm. Kết quả chỉ áp dụng cho các kịch bản vừa chạy.</div>';
+  var capital=d.capital;
+  if(!capital)return html;
+  html+='<h4>Vốn cần thêm theo tỷ lệ kịch bản đạt mục tiêu</h4>'+
+    '<div class="hint">Vốn thanh khoản hiện có <b>'+fmtMoney(capital.initial)+' đ</b>. Mỗi ô là một phương án riêng. Mở ô để xem tổng vốn và số dư từng nhóm ở Tab 2.</div>'+
+    '<div class="risk-table"><table><thead><tr><th>% Kịch bản</th><th>Không cạn tiền</th><th>Không cạn tiền và không giảm cuối kỳ</th><th title="Đủ chi suốt kỳ và có xu hướng tăng cuối kỳ. Vẫn có thể có tháng giảm.">Đủ chi và tăng cuối kỳ</th></tr></thead><tbody>';
+  capital.levels.forEach(function(level){
+    html+='<tr><th scope="row">Đạt '+fmtMoney(level.rate)+'%</th>';
+    level.goals.forEach(function(g){
+      if(!g){html+='<td>'+(capital.initial?'Chưa tìm thấy':'Chưa có vốn')+'</td>';return;}
+      var a=g.assets;
+      html+='<td><details><summary>'+(g.percent?'<b>+'+fmtMoney(g.percent)+'%</b><br>'+fmtMoney(g.extra)+' đ':'Đã đạt')+
+        '</summary><div>Tổng <b>'+fmtMoney(g.total)+' đ</b></div>'+
+        '<div>MMF '+fmtMoney(a.mmf)+' đ</div><div>Tiết kiệm '+fmtMoney(a.tk)+' đ</div>'+
+        '<div>Trái phiếu '+fmtMoney(a.tp)+' đ</div><div>Cổ phiếu '+fmtMoney(a.cp)+' đ</div>'+
+        '<div>Vàng '+fmtMoney(g.goldChi)+' chỉ</div></details></td>';
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table></div><div class="hint">Mỗi lần kiểm tra dùng bộ kịch bản mới nên kết quả có thể khác.</div>';
+  if(capital.limit!=null)html+='<div class="hint">Giới hạn dữ liệu cho phép thử thêm tối đa '+capital.limit+'% vốn.</div>';
   return html;
 }

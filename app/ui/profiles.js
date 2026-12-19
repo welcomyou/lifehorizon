@@ -87,6 +87,7 @@ function prActivateTab(tab){
 function prApplyState(p, baseline){
   clearTimeout(prDraftTimer);
   migrationMessages.length = 0;
+  if(typeof riskWorker!=='undefined'&&riskWorker)stopRisk();
   savedOpenId = null;   /* đợt 88: state vừa thay chắc chắn thuộc hồ sơ đang mở/nháp — gỡ cờ ghép lệch từ boot */
   state = migrateState(JSON.parse(JSON.stringify(p.state)));
   if(isFinite(state.startMonth)) NOW = state.startMonth;

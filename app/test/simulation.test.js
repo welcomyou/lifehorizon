@@ -243,7 +243,7 @@ test('v8 expenses: bán khẩn cấp cũng dừng chi duy tu và gỡ khỏi d�
   near(sim.months.at(-1).total,964e6);              // 1 tỷ − 36 tháng chi sống 1tr
 });
 test('savings-only: đường 100% tiết kiệm không trả chi duy tu BĐS',()=>{
-  let c=fresh(2);c.state.landPlots=[plot({total:1e9,expenses:[{y:2026,amount:1e8}]})];
+  let c=fresh(2);c.state.landPlots=[plot({total:1e9,sellable:false,expenses:[{y:2026,amount:1e8}]})];
   let sim=c.runSim(false),alt=c.savingsOnlyNav(sim);
   near(sim.months[11].plotExp,1e8);     // phương án chính vẫn trả (BĐS còn đó)
   near(alt.nav.at(-1),1e9);             // đối chứng 100% tiết kiệm: đầu kỳ 1 tỷ, cuối kỳ nguyên 1 tỷ
@@ -370,7 +370,8 @@ test('nguồn MMF: sai số dưới một xu không làm dừng hồ sơ 50 tỷ
   const c=context(),s=c.state;
   c.setNow(2026*12+9);s.lifePlan=c.newLifePlan(c.NOW); // state mẫu đầy đủ, neo độc lập ngày chạy test
   s.simYears=40;s.assets.mmf=50e9;
-  // Fix the path so changing the market generator cannot remove this withdrawal.
+  // Preserve the original historical regression fixture independently of Tab 6 defaults.
+  s.rates={mmf:4.5,tk:6.5,tp:6,tkShort:3,tkMedium:4.5,tpEarlyFee:2,tpMinMonths:12,cpBuyFee:0,cpSellFee:0};
   const flat=(rate)=>Array(480).fill(Math.expm1(Math.log1p(rate)/12));
   s.series={cp:flat(.09),gold:flat(.07),land:flat(.06)};
   s.series.cp[382]=-.10;
@@ -413,23 +414,19 @@ test('generated paths bound every rolling year, including historical block joins
 });
 test('horizon extension preserves all existing edited months',()=>{let c=fresh(2);c.state.series.cp[3]=.12;let original=[...c.state.series.cp];c.state.simYears=3;c.ensureSeries();assert.deepEqual([...c.state.series.cp.slice(0,24)],original);assert.equal(c.state.series.cp.length,36);});
 test('risk quantiles reproduce with an explicit seed and respond to changed assumptions',()=>{let c=fresh(2);c.state.assets.cp=100e6;let a=c.riskCheck(20,false,0),b=c.riskCheck(20,false,0);assert.deepEqual(a,b);assert.ok(a.p10<=a.p50&&a.p50<=a.p90);c.state.seriesMeta.cp.cagr=.2;assert.ok(c.riskCheck(20,false,0).p50>a.p50);});
-test('risk defaults to 1000 fresh scenarios per call without changing the saved plan',()=>{
+test('risk draws a fresh seed for each run without modifying the plan',()=>{
   const c=fresh(1);c.state.assets.cp=100e6;
-  const seeds=[12345,67890];let draws=0;
-  c.crypto={getRandomValues(a){a[0]=seeds[draws++];return a;}};
-  const before=JSON.stringify(c.state),a=c.riskCheck(),b=c.riskCheck();
-  assert.equal(a.n,1000);assert.equal(b.n,1000);assert.equal(draws,2);
-  assert.notEqual(a.p50,b.p50);
-  assert.deepEqual(a,c.riskCheck(1000,true,seeds[0]));
-  assert.equal(draws,2);assert.equal(JSON.stringify(c.state),before);
-});
-test('risk draws a fresh fallback seed when crypto is unavailable',()=>{
-  const c=fresh(1);c.state.assets.cp=100e6;let draws=0;
-  c.Math=Object.create(Math);c.Math.random=()=>++draws/4;
+  const before=JSON.stringify(c.state);let seed=123;
+  c.crypto={getRandomValues(a){a[0]=seed++;return a;}};
   const a=c.riskCheck(5),b=c.riskCheck(5);
-  assert.equal(draws,2);assert.notEqual(a.p50,b.p50);
-  assert.deepEqual(a,c.riskCheck(5,true,0x40000000));
-  assert.deepEqual(b,c.riskCheck(5,true,0x80000000));
+  assert.deepEqual(a,c.riskCheck(5,true,123));assert.deepEqual(b,c.riskCheck(5,true,124));
+  assert.notEqual(a.p50,b.p50);assert.equal(JSON.stringify(c.state),before);
+  assert.notEqual(c.nextRiskSeed(125),125);
+});
+test('risk seed fallback without crypto supports seed zero',()=>{
+  const c=fresh(1);c.Math=Object.create(Math);c.Math.random=()=>0;
+  assert.equal(c.nextRiskSeed(42),0);
+  assert.deepEqual(c.riskCheck(5),c.riskCheck(5,true,0));
 });
 test('migration preserves every saved monthly path and property value, converts the plan, drops legacy fields',()=>{let c=fresh(1);let old=JSON.parse(JSON.stringify(c.state));delete old.schemaVersion;old.seriesV=1;old.series={gold:Array(12).fill(.001),cp:Array(12).fill(.002),land:Array(12).fill(.003)};old.allocRetire={land:80,tk:20};old.landPlots=[{label:'old',area:40,price:1e7,holdYears:2}];let s=c.migrateState(old);near(s.series.cp[0],.002);near(s.series.land[0],.003);assert.equal('allocRetire' in s,false);assert.equal(s.investmentPlan.stages.length,1);near(s.landPlots[0].total,400e6);assert.ok(s.landPlots[0].id);assert.equal(s.landPlots[0].saleYear,2027);});
 test('default 40-year simulation has 480 finite monthly NAVs',()=>{let c=context(),s=c.runSim(true);assert.equal(s.months.length,480);s.months.forEach(m=>assert.ok(Number.isFinite(m.total)));});
@@ -463,9 +460,32 @@ test('restore hidden months after reload and discard them only for a regenerated
   assert.equal(c.state.series.tail.cp,undefined);
   assert.equal(c.state.series.tail.gold.length,360);
 });
-test('market volatility warning threshold matches the actual cap',()=>{
+test('ETF: annualized volatility follows user input across historical paths',()=>{
   const c=context();
-  for(const k of ['cp','gold']){
+  assert.equal(c.marketSigmaLimit('cp'),Infinity);
+  for(const sigma of [.15,.25,.50,.80]){
+    const meta={cagr:.09,sigma};
+    let vol=0,quiet=0,large=0;
+    for(let i=0;i<100;i++){
+      const a=c.generateMonthly('cp',meta,40,783245+7*i,null,false);
+      vol+=c.annualizedVol(a);
+      for(const r of c.annualReturns(a)){
+        if(Math.abs(r)<.15)quiet++;
+        if(Math.abs(r)>.50)large++;
+      }
+    }
+    assert.ok(Math.abs(vol/100-sigma)<.025);
+    if(sigma===.5){
+      assert.ok(quiet>400&&large>400);
+      const fitted=c.generateMonthly('cp',meta,40,12345,null,true);
+      near(c.annualCAGR(fitted),meta.cagr,1e-12);
+      near(c.annualizedVol(fitted),sigma,.015);
+    }
+  }
+});
+test('gold volatility warning threshold matches the actual cap',()=>{
+  const c=context();
+  for(const k of ['gold']){
     const limit=c.marketSigmaLimit(k);
     const path=sigma=>c.generateMonthly(k,{cagr:.07,sigma},3,123,null,false);
     assert.ok(limit>.15&&limit<.25);
@@ -1518,29 +1538,149 @@ test('first shortage buckets at 5 years, retirement and 10 years after retiremen
   assert.match(c.riskSummaryHtml(r),/80,0%/);
 });
 
-test('six month sale looks ahead without changing scheduled sales or the main simulation',()=>{
+test('Dự báo 12 tháng dùng chung, chỉ bán tài sản được phép và tôn trọng lịch bán',()=>{
   const c=fresh(2),s=c.state;
   s.landPlots=[plot()];event(c,'chi',1e8,1);
-  assert.equal(c.runSim(false,{riskSale:true}).firstEmergencySale,c.NOW+6);
-  assert.equal(c.runSim(false).firstEmergencySale,c.NOW+12);
-  assert.equal(c.runSim(false,{riskSale:false}).firstShort,c.NOW+12);
+  s.riskSellEarly=false; // Hồ sơ cũ từng tắt bán sớm ở Tab 7.
+  assert.equal('riskSellEarly' in c.migrateState(JSON.parse(JSON.stringify(s))),false);
+  assert.equal(c.runSim(false).firstEmergencySale,c.NOW);
+  assert.equal(c.riskOutcome(false,s.series).firstEmergencySale,c.NOW);
+  assert.equal(c.riskCheck(10,false,123).detail.soldToCover,10);
   s.landPlots[0].sellable=false;
-  assert.equal(c.runSim(false,{riskSale:true}).firstShort,c.NOW+12);
-  s.landPlots[0].sellable=true;s.landPlots[0].saleYear=2026;
-  for(const riskSale of [true,false]){
-    const sim=c.runSim(false,{riskSale});
-    assert.equal(sim.firstEmergencySale,-1);assert.equal(sim.firstShort,-1);
+  assert.equal(c.runSim(false).firstShort,c.NOW+12);
+  assert.equal(c.riskCheck(10,false,123).detail.affected,10);
+  s.landPlots[0].saleYear=2026;
+  const sim=c.runSim(false);
+  assert.equal(sim.firstEmergencySale,-1);assert.equal(sim.firstShort,-1);
+});
+test('Chỉ bán khi tiền rút được không đủ 12 tháng, xét cả thu sắp về',()=>{
+  const c=fresh(3),s=c.state;
+  s.assets.mmf=130e6;s.milestones[0].monthly=10e6;
+  s.landPlots=[plot({id:'a'}),plot({id:'b',total:2e9})];
+  const sim=c.runSim(false);
+  assert.equal(sim.firstEmergencySale,c.NOW+1);
+  assert.equal(sim.landSold,1e9);
+  event(c,'thu',250e6,1);
+  assert.equal(c.runSim(false).firstEmergencySale,-1);
+  assert.equal(c.riskOutcome(false,s.series).firstEmergencySale,-1);
+});
+test('opening capital scales all assets, whole gold and MMF change at bid',()=>{
+  const c=fresh(1),s=c.state;
+  s.assets={mmf:40e6,tk:900e6,tp:1075e6,cp:2700e6};s.goldPrice=14e6;s.goldSpread=5;s.goldChi=20;
+  const g=c.scaledCapital(s,161);
+  assert.deepEqual({...g.assets},{mmf:107060000,tk:2349e6,tp:2805750000,cp:7047e6});
+  assert.equal(g.goldChi,52);assert.equal(g.extra,8019410000);assert.equal(g.total,13000410000);
+});
+test('capital search verifies all goals against all paths and restores inputs',()=>{
+  const c=fresh(1);c.state.assets.mmf=100e6;
+  const before=JSON.stringify(c.state);
+  c.riskScenarioSeries=(_,years,seed,i)=>{assert.equal(seed,17);return i;};
+  c.runSim=(_,o)=>{
+    const p=c.state.assets.mmf/1e6-100-o.series;
+    for(let i=0;i<12;i++)o.trace.push({net:100+i*(p<108?-1:p<155?0:1)});
+    return {firstShort:p<18?c.NOW:-1};
+  };
+  const report={n:3,detail:{affected:3}};
+  const cap=c.capitalSearch(report,true,17);
+  assert.deepEqual(Array.from(cap.levels[2].goals,g=>g.percent),[20,110,157]);
+  assert.equal(JSON.stringify(c.state),before);
+  c.runSim=()=>{throw Error('stop');};
+  assert.throws(()=>c.capitalSearch(report,true,17),/stop/);
+  assert.equal(JSON.stringify(c.state),before);
+});
+test('capital evaluator matches ordinary simulations across repeated plans and reordered shards',()=>{
+  const c=fresh(6),s=c.state;
+  s.assets={mmf:30e6,cp:450e6,tk:60e6,tp:70e6};s.milestones[0].monthly=16e6;
+  s.landPlots=[plot({total:150e6,saleYear:2030,expenses:[{y:2029,amount:10e6}]})];
+  const before=JSON.stringify(s),evaluate=c.capitalEvaluator(true,99);
+  for(const percent of [0,100,20,0]){
+    const g=c.scaledCapital(s,percent),ids=[3,1,4,0];
+    const actual=evaluate(g,ids);
+    assert.equal(c.state,s);
+    c.state={...s,assets:g.assets,goldChi:g.goldChi};
+    const expected=ids.map(i=>{
+      const trace=[],sim=c.runSim(true,{series:c.riskScenarioSeries(s.seriesMeta,6,99,i),trace});
+      if(sim.firstShort>=0)return 0;
+      const t=c.trendWindows(trace.map(m=>m.net));
+      return t.falling?1:t.rising?3:2;
+    });
+    c.state=s;assert.deepEqual(Array.from(actual),expected);
   }
+  assert.equal(JSON.stringify(s),before);
 });
-test('reserve covers all gaps and offsets decline without rounding down',()=>{
-  const c=fresh(3),s=c.state;s.rates.tk=6;
-  const tr=Array.from({length:36},(_,i)=>({net:1e9-i*1e7,gap:i>30?1e6:0}));
-  const p=c.reservePlan(tr,c.reserveFactors(36));
-  assert.ok(p.cash>0&&p.cash<5e6&&p.amount>p.cash);
-  assert.ok(p.check(p.cash).falling);assert.ok(!p.check(p.amount).falling);assert.ok(p.check(p.amount-1).falling);
-  s.infl=6;assert.equal(c.reservePlan(tr,c.reserveFactors(36)).amount,null);
+test('capital trials reject a candidate only after enough failures and keep the last path',()=>{
+  const c=fresh(1);c.state.assets.mmf=1e6;
+  const search=c.capitalTrials({n:1000,detail:{affected:1000,rising:0,declining:0}});
+  let step=search.next();
+  assert.equal(step.value.indices.length,250);
+  step=search.next(Array(250).fill(0));
+  assert.equal(step.value.plan.percent,1);
+  step=search.next(Array(51).fill(0).concat(Array(199).fill(3)));
+  assert.equal(step.value.plan.percent,2);
+  while(!step.done)step=search.next(step.value.indices.map(i=>i<300?0:3));
+  assert.equal(step.value.levels[0].goals[0].percent,2);
+  assert.equal(step.value.levels[2].goals[0],null);
 });
-test('four exclusive groups, distinct average ages and shared reserve',()=>{
+test('capital trials stop once every target at this level is decided, including passes',()=>{
+  const c=fresh(1);c.state.assets.mmf=1e6;
+  const search=c.capitalTrials({n:1000,detail:{affected:1000,rising:0,declining:0}});
+  let step=search.next(),seen=0;
+  while(!step.done){
+    const {plan,indices}=step.value;
+    if(plan.percent===1)seen+=indices.length;
+    step=search.next(indices.map(i=>plan.percent===1&&i===0?0:3));
+  }
+  // With 900 successes the last 99 cannot change any cell.
+  assert.equal(seen,901);
+  assert.deepEqual(Array.from(step.value.levels,l=>l.goals[2].percent),[1,1,1]);
+});
+test('base report assembled from shards exactly matches the serial risk run',()=>{
+  const c=fresh(2);c.state.assets.cp=120e6;c.state.milestones[0].monthly=5e6;
+  const evaluate=c.capitalEvaluator(true,123),outcomes=[];
+  for(const ids of [[0,2,4],[1,3,5]])evaluate(null,ids).forEach((r,i)=>outcomes[ids[i]]=r);
+  assert.deepEqual(c.riskCheck(6,true,123,null,outcomes),c.riskCheck(6,true,123));
+});
+test('three confidence levels use inclusive counts and require simultaneous success',()=>{
+  const c=fresh(1);c.state.assets.mmf=100e6;
+  c.riskScenarioSeries=(_,years,seed,i)=>{assert.equal(seed,17);return i;};
+  c.runSim=(_,o)=>{
+    const margin=c.state.assets.mmf/1e6-100-o.series;
+    for(let i=0;i<12;i++)o.trace.push({net:100+i*(margin<5?-1:margin<10?0:1)});
+    return {firstShort:margin<0?c.NOW:-1};
+  };
+  const report={n:20,detail:{affected:19,declining:1,rising:0,steady:0}};
+  const cap=report.detail.capital=c.capitalSearch(report,true,17);
+  assert.deepEqual(Array.from(cap.levels,l=>[l.rate,...l.goals.map(g=>g.percent)]),
+    [[70,13,18,23],[80,15,20,25],[90,17,22,27]]);
+  assert.equal(c.riskSummaryHtml(report).match(/scope="row"/g).length,3);
+});
+test('capital search keeps the 100x limit without a 100x row or 100% sweep',()=>{
+  const c=fresh(1);c.state.assets.mmf=1e6;
+  const report={n:10,detail:{affected:10,rising:0,declining:0,steady:0}};
+  const search=c.capitalTrials(report);
+  let step=search.next(),calls=0;
+  while(!step.done){
+    const {plan,indices}=step.value;
+    calls++;
+    step=search.next(indices.map(()=>plan.percent===9900?3:0));
+  }
+  assert.ok(calls<40);
+  const cap=report.detail.capital=step.value;
+  assert.equal(cap.levels[2].goals[2].total,100e6);
+  const html=c.riskSummaryHtml(report);
+  for(const label of ['% Kịch bản','Không cạn tiền','Không cạn tiền và không giảm cuối kỳ',
+    'Đủ chi và tăng cuối kỳ','Đạt 70%','Đạt 80%','Đạt 90%']){
+    assert.ok(html.includes('>'+label+'</th>'));
+  }
+  assert.doesNotMatch(html,/Đạt 95%|Đạt 100%|Vốn gấp 100 lần|<tfoot>|Xác định được tuổi/);
+});
+test('capital search handles absent capital and already met goals',()=>{
+  const c=fresh(1),r=c.riskCheck(2,false,1);
+  r.detail.capital=c.capitalSearch(r,false,1);
+  assert.deepEqual(Array.from(r.detail.capital.levels[2].goals,g=>g&&g.percent),[0,0,null]);
+  assert.match(c.riskSummaryHtml(r),/Chưa có vốn/);
+});
+test('four exclusive groups and distinct average ages',()=>{
   const c=fresh(3);c.state.rates.tk=5;
   let index=0;
   c.runSim=(_,opt)=>{
@@ -1552,9 +1692,7 @@ test('four exclusive groups, distinct average ages and shared reserve',()=>{
   const r=c.riskCheck(5,false,1),d=r.detail;
   assert.equal(d.rising,1);assert.equal(d.steady,1);
   assert.equal(d.declining,1);assert.equal(d.affected,2);
-  assert.ok(d.limitingLoss>0);
   near(d.emptyAge,c.ageAt(c.NOW)+1.5);
-  assert.ok(d.reserveMax>d.reserveMean&&d.reserveMean>0);
   const html=c.riskSummaryHtml(r);
   assert.match(html,/Tài sản tăng hoặc đi ngang<\/span><b>40,0%/);
   assert.equal(html.match(/20,0%/g).length,1);
@@ -1563,24 +1701,79 @@ test('four exclusive groups, distinct average ages and shared reserve',()=>{
   assert.doesNotMatch(html,/Rủi ro cao|trung vị|NaN/);
 });
 
-test('60 month regression uses inclusive 1% band and checks reversals in the last year',()=>{
+test('log trend recovers compounded annual growth and uses an inclusive ±1.5% band',()=>{
   const c=context();
-  const line=(n,rate)=>Array.from({length:n},(_,i)=>1e9*(1+rate*(i-(n-1)/2)/12));
-  for(const n of [12,24,60]){
-    for(const rate of [-.01,0,.01]){
-      const t=c.trendWindows(line(n,rate));
-      assert.ok(!t.falling&&!t.rising);near(t.change,1e9*rate);
+  const full=tail=>Array(tail.length*4).fill(0).concat(tail);
+  const compounded=(n,rate)=>Array.from({length:n},(_,i)=>1e9*(1+rate)**(i/12));
+  for(const n of [12,24,60,84,240]){
+    for(const rate of [-.25,-.0151,-.015,0,.015,.0151,.25]){
+      const t=c.trendWindows(full(compounded(n,rate)));
+      assert.equal(t.method,'log');
+      assert.ok(Math.abs(t.rate-rate)<1e-12);
+      assert.equal(t.falling,rate<-.015);
+      assert.equal(t.rising,rate>.015);
     }
-    assert.ok(c.trendWindows(line(n,.0101)).rising);
-    assert.ok(c.trendWindows(line(n,-.0101)).falling);
   }
+});
+
+test('trend uses all final-fifth observations despite a reversal in the last year',()=>{
+  const c=context();
   const down=[15,13,10,12,8].flatMap(v=>Array(12).fill(v*1e9));
-  assert.ok(c.trendWindows([...Array(15).fill(-1e12),...down]).falling);
+  assert.ok(c.trendWindows([...Array(240).fill(-1e12),...down]).falling);
   for(const sign of [1,-1]){
-    const reversal=line(60,sign*.06);
+    const reversal=Array.from({length:60},(_,i)=>1e9*(1+sign*.06)**(i/12));
     for(let i=48;i<60;i++)reversal[i]=reversal[47]-sign*(i-47)*5e6;
-    const t=c.trendWindows(reversal);
-    assert.ok(!t.falling&&!t.rising);
+    const t=c.trendWindows(Array(240).fill(0).concat(reversal));
+    assert.equal(t.falling,sign<0);assert.equal(t.rising,sign>0);
   }
-  assert.ok(c.trendWindows(line(60,.03).map(v=>-v)).falling);
+});
+
+test('nonpositive net worth uses the annual linear slope over mean absolute balances',()=>{
+  const c=context();
+  for(const [tail,rate] of [
+    [[0,100,110,120],12*37/82.5],
+    [[-120,-110,-100,-90],120/105],
+    [[-90,-100,-110,-120],-120/105],
+    [[-15,-5,5,15],12],
+    [[0,0,0,0],0],
+  ]){
+    const t=c.trendWindows(Array(16).fill(1e9).concat(tail));
+    assert.equal(t.method,'linear');
+    assert.ok(Math.abs(t.rate-rate)<1e-12);
+    assert.equal(t.falling,rate<-.015);
+    assert.equal(t.rising,rate>.015);
+  }
+});
+
+test('trend uses only the final 20% and never applies the fraction twice',()=>{
+  const c=fresh(35);
+  for(const [years,months] of [[1,2],[3,7],[12,29],[20,48],[25,60],[35,84],[40,96],[100,240]]){
+    assert.equal(c.trendMonths(years*12),months);
+  }
+  // Last five years flat, earlier two years higher. The seven-year slope is negative.
+  const path=Array(336).fill(0).concat(Array(24).fill(2e9),Array(60).fill(1e9));
+  assert.ok(c.trendWindows(path).falling);
+  assert.deepEqual(c.trendWindows(path.slice(-84),420),c.trendWindows(path));
+  assert.ok(!c.trendWindows(Array(10).fill(2e9).concat([1e9,1e9])).falling);
+  const options={capitalForecast:c.investmentForecast(true),series:c.state.series,trace:[]};
+  c.runSim(true,options);
+  assert.equal(options.trace.length,84);
+  assert.match(c.riskSummaryHtml(c.riskCheck(1,true,42)),/7 năm cuối.*35 năm/);
+});
+
+test('risk summary shows how many scenarios funded the plan after selling property early',()=>{
+  const c=fresh(2),s=c.state;
+  s.assets.mmf=10e6;
+  s.landPlots=[plot({total:100e6})];
+  s.milestones=[{y:0,monthly:2e6}];
+  const risk=c.riskCheck(5,false,42);
+  assert.equal(risk.detail.affected,0);
+  assert.equal(risk.detail.soldToCover,5);
+  assert.match(c.riskSummaryHtml(risk),/5\/5 kịch bản đủ chi, trong đó 5 kịch bản đã bán BĐS sớm để tránh thiếu tiền/);
+});
+
+test('Tóm tắt rủi ro gộp số đủ chi và xu hướng của từng nhóm trong một đoạn',()=>{
+  const c=fresh(35);
+  const html=c.riskSummaryHtml({n:1000,detail:{affected:252,soldToCover:466,rising:340,steady:153,declining:255}});
+  assert.match(html,/748\/1.000 kịch bản đủ chi[^<]*466[^<]*7 năm cuối[^<]*340[^<]*153[^<]*255/);
 });

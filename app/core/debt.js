@@ -8,13 +8,20 @@ function debtPayment(balance,annualRate,monthsLeft){
   var r=annualRate/1200;
   return r===0?balance/monthsLeft:balance*r/(1-Math.pow(1+r,-monthsLeft));
 }
+// Giữ cấu hình vay mua để dùng lại khi người dùng nhập lại năm sở hữu.
+function debtPaused(d){
+  return d.startMonth!=null&&!!d.plotId&&state.landPlots.some(function(p){
+    return p.id===d.plotId&&(p.ownYear==null||p.ownYear==='');
+  });
+}
+function activeDebts(){return (state.debts||[]).filter(function(d){return !debtPaused(d);});}
 function debtBook(){
-  return (state.debts||[]).map(function(d){return {cfg:d,balance:d.startMonth==null?d.amount:0};});
+  return activeDebts().map(function(d){return {cfg:d,balance:d.startMonth==null?d.amount:0};});
 }
 function debtBalance(book){return book.reduce(function(s,b){return s+b.balance;},0);}
-function debtDraw(book,mi){
+function debtDraw(book,mi,skip){
   var drawn=0;
-  book.forEach(function(b){if(b.cfg.startMonth!=null&&debtStartMi(b.cfg)===mi){b.balance+=b.cfg.amount;drawn+=b.cfg.amount;}});
+  book.forEach(function(b){if((!skip||!skip[b.cfg.plotId])&&b.cfg.startMonth!=null&&debtStartMi(b.cfg)===mi){b.balance+=b.cfg.amount;drawn+=b.cfg.amount;}});
   return drawn;
 }
 /* Mốc lãi ở Tab 6 có hiệu lực từ đầu năm mô phỏng được nhập. */
@@ -48,7 +55,7 @@ function debtSettlePlot(book,plotId,proceeds,mi){
     /* Bán vào cuối tháng: cộng lãi tháng bán trước khi tất toán. */
     var add=b.balance*debtRateAt(b.cfg,mi)/1200;
     b.balance+=add;b.accruedMi=mi;interest+=add;
-    var take=Math.min(left,b.balance);b.balance-=take;left-=take;paid+=take;
+    var take=Math.min(left,b.balance);b.balance-=take;b.unpaid=Math.max(0,(b.unpaid||0)-take);left-=take;paid+=take;
   });
   return {paid:paid,interest:interest};
 }
@@ -65,21 +72,34 @@ function debtDues(book,mi){
    coi là đã trả; lãi chưa trả ở lại dư nợ. */
 function debtApplyDues(dues,available){
   var total=dues.reduce(function(s,x){return s+x.due;},0),ratio=total>0?Math.min(1,Math.max(0,available)/total):0;
-  var paid=0,interest=0,principal=0;
+  var paid=0,interest=0,principal=0,repeated=0;
   dues.forEach(function(x){
     if(!x.due)return;
     var p=x.due*ratio,old=x.book.balance;
+    // Phần nợ cũ được chia lại vào kỳ này đã tính thiếu trước đó.
+    var prior=x.book.unpaid||0,carried=prior*x.due/(old+x.interest);
+    repeated+=Math.min(carried,x.due-p);
     x.book.balance=Math.max(0,old+x.interest-p);
+    x.book.unpaid=Math.min(x.book.balance,Math.max(0,prior-carried+x.due-p));
     paid+=p;interest+=x.interest;principal+=old-x.book.balance;
   });
-  return {paid:paid,interest:interest,principal:principal};
+  return {paid:paid,interest:interest,principal:principal,repeated:repeated};
+}
+// Hồ sơ cũ chưa có acquisition: giữ cách tính dựa trên khoản vay liên kết.
+function plotAcquisitionChoice(p){
+  if(p.acquisition)return p.acquisition;
+  if((state.debts||[]).some(function(d){return d.startMonth!=null&&d.plotId===p.id;}))return 'loan';
+  return p.acquisition==null&&plotOwnIdx(p)>0?'gift':'cash';
+}
+function plotAcquisition(p){return plotOwnIdx(p)>0?plotAcquisitionChoice(p):'owned';}
+function plotPurchased(p){
+  var mode=plotAcquisition(p);
+  return mode==='cash'||mode==='loan';
 }
 function debtPurchaseAt(mi){
   var cost=0;
-  (state.debts||[]).forEach(function(d){
-    if(d.startMonth==null||!d.plotId||debtStartMi(d)!==mi)return;
-    var p=state.landPlots.find(function(q){return q.id===d.plotId;});
-    if(p)cost+=plotValue(p)*Math.pow(1+state.infl/100,mi/12);
+  state.landPlots.forEach(function(p){
+    if(mi===plotOwnIdx(p)&&plotPurchased(p))cost+=plotValue(p)*Math.pow(1+state.infl/100,mi/12);
   });
   return cost;
 }
@@ -89,9 +109,12 @@ function debtForecast(count){
   var book=debtBook(),rows=[];
   for(var mi=0;mi<count;mi++){
     var draw=debtDraw(book,mi),dues=debtDues(book,mi);
+    var purchaseDraw=book.reduce(function(sum,b){
+      return sum+(b.cfg.plotId&&b.cfg.startMonth!=null&&debtStartMi(b.cfg)===mi?b.cfg.amount:0);
+    },0);
     var payment=dues.reduce(function(s,x){return s+x.due;},0);
     debtApplyDues(dues,payment);
-    rows.push({draw:draw,payment:payment,purchase:debtPurchaseAt(mi)});
+    rows.push({draw:draw,payment:payment,purchase:debtPurchaseAt(mi),purchaseDraw:purchaseDraw});
   }
   return rows;
 }

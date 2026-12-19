@@ -27,10 +27,16 @@ function cmpReadGrid(){
   if(v.combos > 12000) return {error:'Có ' + v.combos.toLocaleString('vi-VN') + ' tổ hợp, vượt giới hạn 12.000. Thu hẹp khoảng hoặc tăng bước khảo sát.'};
   return {values:v};
 }
+function cmpThresholdText(combos, threshold){
+  var count=Math.ceil(combos * threshold / 100);
+  return 'Với ngưỡng ' + threshold + '%, mỗi cột ghi tuổi sớm nhất khi ít nhất ' +
+    count.toLocaleString('vi-VN') + ' trong ' + combos.toLocaleString('vi-VN') +
+    ' trường hợp đã chạm mốc của cột đó.';
+}
 function cmpGridSummary(){
   var r = cmpReadGrid(), el = $('cmpGridSummary');
   if(!el) return;
-  el.textContent = r.error || ('Sẽ tính ' + r.values.combos.toLocaleString('vi-VN') + ' tổ hợp; mỗi tổ hợp có trọng số ngang nhau.');
+  el.textContent = r.error || cmpThresholdText(r.values.combos, r.values.winThreshold);
   el.classList.toggle('cmp-error', !!r.error);
 }
 function cmpPerson(i){ return i > 0 ? (state.extraPeople[i-1] || null) : null; }
@@ -118,7 +124,8 @@ function cmpRunYearsGrid(){
     try{
       var g = compareYearsScan(Object.assign({}, state.compareCfg, {contribRate:22,maxAge:100}), person);
       if(!g.ok){ out.innerHTML = '<p class="cmp-error">' + esc(g.error || 'Chưa thể tính từ hồ sơ BHXH đang chọn.') + '</p>'; return; }
-      var html = '<p class="hint">Người chỉ tiêu đúng bằng lương hưu: tháng nào lãi dư thì phần dư ở lại sổ sinh lãi tiếp, lãi thiếu thì lấy gốc bù. “Bị ăn vào gốc” là tuổi từ đó lãi sổ sinh ra mỗi tháng ít hơn lương hưu phải rút — sổ bắt đầu hao gốc; “cạn” là tuổi sổ không còn đủ rút bằng lương hưu của tháng đó. Cả hai mốc đếm theo ngưỡng ít nhất ' + g.threshold + '% số tổ hợp giả định.</p>';
+      var html = '<p class="hint">Rút vào gốc là khi lãi tháng đó không đủ trả bằng lương hưu. Sổ cạn là khi cả gốc và lãi không đủ trả trọn tháng. ' +
+        cmpThresholdText(g.combos, g.threshold) + '</p>';
       html += '<div class="strategy-table-wrap"><table class="cmp-table"><tr><th>Đóng tiếp</th><th>Tổng thời gian BHXH</th><th>Tuổi TK bị ăn vào gốc</th><th>Tuổi TK cạn</th></tr>';
       g.rows.forEach(function(row){
         html += '<tr><td data-label="Đóng tiếp"><b>' + row.N + ' năm</b></td><td data-label="Tổng BHXH nếu đóng tiếp">' + cmpYears(row.months) + '</td>';
@@ -133,7 +140,7 @@ function cmpRunYearsGrid(){
         }
         html += '</tr>';
       });
-      html += '</table></div><p class="hint">Khảo sát ' + g.combos.toLocaleString('vi-VN') + ' tổ hợp giả định, mỗi tổ hợp có trọng số ngang nhau. Tỷ lệ này không phải xác suất xảy ra.</p>';
+      html += '</table></div><p class="hint">Mỗi trường hợp được tính một lần. Tỷ lệ trong bảng chỉ phản ánh các mức bạn đã chọn.</p>';
       out.innerHTML = html;
       cmpGridKey = key;
     }catch(e){

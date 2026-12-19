@@ -170,6 +170,14 @@ function validatePensionPeriods(periods, birthYear, gender, prefix){
 /* Kỳ bình quân chế độ tiền lương Nhà nước theo năm BẮT ĐẦU tham gia (khoản 1 Điều 72 Luật 41/2024,
    TT 12/2025 Đ16): trước 1995 → 5 năm cuối; 1995–2000 → 6; 2001–2006 → 8; 2007–2015 → 10;
    2016–2019 → 15; 2020–2024 → 20; từ 01/2025 → toàn bộ. Chế độ NSDLĐ quyết định và tự nguyện → toàn bộ. */
+/* Lịch tháng đã sắp xếp. Kỳ bình quân theo tháng Nhà nước đầu tiên,
+   điều chỉnh theo tháng bắt buộc đầu tiên (không tính tự nguyện). */
+function nnRules(recs){
+  var nn = recs.find(function(r){ return r.type==='nn'; });
+  if(!nn) return null;
+  var comp = recs.find(function(r){ return r.type==='nn' || r.type==='dn'; });
+  return {firstNN:nn.m, firstComp:comp.m, windowMonths:nnWindowMonths(nn.m), useRef:comp.m < 2016*12};
+}
 function nnWindowMonths(firstM){
   if(!isFinite(firstM) || firstM >= 2025*12) return null;
   if(firstM < 1995*12) return 60;
@@ -241,8 +249,7 @@ function bhxAvgAdjusted(raw, enjoyIdx){
      (cơ chế lương cơ sở — hệ số lương × lương cơ sở hiện hành). */
   var nnRecs=[], othRecs=[];
   recs.forEach(function(r){ (r.type==='nn' ? nnRecs : othRecs).push(r); });
-  var firstNN = nnRecs.length ? nnRecs[0].m : Infinity;
-  var nnUseRef = firstNN < 2016*12;
+  var rules = nnRules(recs), nnUseRef = rules && rules.useRef;
   var periodAdjusted = periods.map(function(){ return null; });
   var periodAdjustedSum = periods.map(function(){ return 0; });
   var periodAdjustedMonths = periods.map(function(){ return 0; });
@@ -256,14 +263,14 @@ function bhxAvgAdjusted(raw, enjoyIdx){
   periodAdjusted.forEach(function(_,i){
     if(periodAdjustedMonths[i]) periodAdjusted[i] = periodAdjustedSum[i]/periodAdjustedMonths[i];
   });
-  if(nnUseRef) notes.push('Lương Nhà nước (bắt đầu tham gia trước 01/2016) điều chỉnh toàn bộ theo tỷ lệ mức tham chiếu');
+  if(nnUseRef) notes.push('Lương Nhà nước (bắt đầu đóng bắt buộc trước 01/2016) điều chỉnh toàn bộ theo tỷ lệ mức tham chiếu');
   if(enjoyY > 2026) notes.push('Hệ số năm '+enjoyY+' chưa công bố — ngoại suy theo lạm phát '+state.infl+'%/năm (giả định)');
   else if(enjoyY < 2026) notes.push('Năm hưởng trước 2026 — hệ số quy đổi xấp xỉ từ bảng CV 340/2026, không phải bảng công bố của năm hưởng');
   /* Kỳ bình quân: nn lấy "N năm cuối" theo năm bắt đầu tham gia (khoản 1 Điều 72), phần còn lại dùng
      toàn bộ. Hỗn hợp theo TT 12/2025 Đ16 khoản 3: (bq TL trong kỳ nn × TOÀN BỘ số tháng nn
      + tổng TL đã điều chỉnh phần kia) / (tổng tháng nn + tháng phần kia) — tháng nn ngoài kỳ vẫn
      làm trọng số, không bị mất như dùng riêng "N năm cuối" chia chung. */
-  var K = nnWindowMonths(raw.first);
+  var K = rules && rules.windowMonths;
   var nnWin = (K===null || nnRecs.length<=K) ? nnRecs : nnRecs.slice(-K);
   var nnSum=0, othSum=0;
   nnWin.forEach(function(r){ nnSum += r.adj; });
@@ -271,7 +278,7 @@ function bhxAvgAdjusted(raw, enjoyIdx){
   var nnAvg = nnWin.length ? nnSum/nnWin.length : 0;
   var avgMonths = nnRecs.length + othRecs.length;
   var avg = avgMonths ? (nnAvg*nnRecs.length + othSum)/avgMonths : 0;
-  return { avg:avg, periodAdjusted:periodAdjusted, notes:notes };
+  return { avg:avg, nnRules:rules, periodAdjusted:periodAdjusted, notes:notes };
 }
 /* ===== Rút BHXH một lần — khoản 3 Điều 70 (bắt buộc) / Điều 102 (tự nguyện) Luật BHXH 41/2024 =====
    Mỗi NĂM TRÒN đóng trước 01/01/2014: 1,5 × mức bình quân; từ năm 2014 trở đi: 2 × bình quân.
@@ -324,7 +331,7 @@ function bhxhSummary(person){
            retireIdx:raw.retIdx, retStart:raw.retStart, eligible:raw.months>=180, floorOK:floorOK, compMonths:compMonths,
            estNotes:notes, contribPast:raw.contribPast, contribFuture:raw.contribFuture, erFuture:raw.erFuture,
            lumpAmt:lumpAmt, lumpMonth:lumpMonth, monthsPre:raw.monthsPre, monthsPost:raw.monthsPost,
-           overlapMonths:raw.overlapMonths, monthsAfterRetire:raw.monthsAfterRetire, periodAdjusted:A.periodAdjusted };
+           overlapMonths:raw.overlapMonths, monthsAfterRetire:raw.monthsAfterRetire, nnRules:A.nnRules, periodAdjusted:A.periodAdjusted };
 }
 /* bhxhLumpSum(person): mức rút BHXH một lần ước tính cho MỘT người (null = người chính) — điều kiện
    hưởng (khoản 1 Điều 70 / Điều 102: đủ tuổi hưu chưa đủ 15 năm, ra nước ngoài định cư, bệnh, suy

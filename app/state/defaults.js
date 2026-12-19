@@ -7,7 +7,6 @@ function setNow(idx){ NOW = idx; if(typeof state!=='undefined')state.startMonth=
 
 var state = {
   schemaVersion:12, startMonth:NOW, investmentPlan:newInvestmentPlan(NOW), scenarioSeed:20260908, seriesSeeds:{gold:313131,cp:323232,land:333333}, sellRule:'nearPeak', goldSpread:2,
-  riskSellEarly:true,
   birthYear:1990, gender:'male', simYears:40, infl:5,
   /* M1 (11/09/2026) — gia đình nhiều người: người chính giữ hồ sơ Tab 1 (năm sinh/giới tính) +
      state.periods + state.pensionSimple; mỗi thành viên thêm là một phần tử extraPeople với
@@ -47,7 +46,7 @@ var state = {
   goldChi:4, goldPrice:14000000,
   /* Bất động sản (v8 — mọi số theo GIÁ HIỆN TẠI tại tháng gốc): mỗi BĐS một khung gồm
      tên · năm sở hữu (null = đã có từ đầu kỳ — BĐS nhận sau chỉ vào NAV/thuê/bán từ năm đó) ·
-     diện tích (tham khảo) · giá trị · Có thể bán (bán sớm khi cạn thanh khoản, thay cấu hình chung) ·
+     diện tích (tham khảo) · giá trị · Có thể bán (bán sớm nếu dự báo thiếu tiền trong 12 tháng, thay cấu hình chung) ·
      cho thuê với giá thuê/tháng + tăng thuê %/năm (tính từ năm sở hữu) · năm bán + giá bán (trống =
      theo giá mô phỏng) · danh mục chi phí sửa chữa/duy tu/bảo trì/đầu tư thêm {năm, nội dung, số tiền}. */
   landPlots:[
@@ -58,10 +57,10 @@ var state = {
      plotId: BĐS mua bằng khoản vay (tự ghi chi mua) hoặc BĐS hiện có gắn nợ.
      rateMode=fixed: rate suốt kỳ; fixed-floating: sau introMonths dùng kịch bản Tab 6. */
   debts:[],
-  debtFloatingRates:[{fromY:0,rate:8}],
-  debtRateGenerator:{center:8,swing:2},
-  rates:{mmf:4.5, tk:6.5, tp:6, tkShort:3, tkMedium:4.5, tpEarlyFee:2, tpMinMonths:12, cpBuyFee:0, cpSellFee:0},
-  seriesMeta:{gold:{cagr:.07,sigma:.15},cp:{cagr:.09,sigma:.25},land:{cagr:.06,sigma:.12}},
+  debtFloatingRates:[{fromY:0,rate:12}],
+  debtRateGenerator:{center:12,swing:4},
+  rates:{mmf:5, tk:7.5, tp:7, tkShort:4.5, tkMedium:6.5, tpEarlyFee:2, tpMinMonths:12, cpBuyFee:0.15, cpSellFee:0.15},
+  seriesMeta:{gold:{cagr:.07,sigma:.15},cp:{cagr:.09,sigma:.24},land:{cagr:.06,sigma:.12}},
   series:{gold:[], cp:[], land:[]},
   seriesV:MODEL_VERSION, /* giữ nguyên các chuỗi tháng đã lưu khi nâng cấp */
   /* Chế độ lương hưu: 'simple' = nhập trực tiếp (MẶC ĐỊNH — dòng tiền chính xác từ nguồn của người dùng);

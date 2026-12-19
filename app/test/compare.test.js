@@ -294,3 +294,41 @@ test('compare: lịch đóng còn lỗi → từ chối tính và nêu đúng d�
   const p=c.compareYearsScan({bStart:1e7,bGrow:'flat',contribRate:22,maxAge:100},s.extraPeople[0]);
   assert.equal(p.ok,true);
 });
+
+test('BHXH: DN 2013, Nhà nước 08/2016 dùng 15 năm và mức tham chiếu ở cả hưu, rút và so sánh',()=>{
+  const c=fresh(40),s=c.state;
+  s.birthYear=1988;s.gender='male';s.infl=4.5;
+  s.periods=[
+    {from:'2013-01',to:'2015-10',type:'dn',bh:4e6,growth:0},
+    {from:'2016-08',to:'2028-09',type:'nn',bh:5e6,growth:0}
+  ];
+  function expected(end){
+    let total=0;
+    for(let m=2013*12;m<2015*12+10;m++) total+=4e6*c.adjCoef(Math.floor(m/12),Math.floor(end/12),4.5);
+    for(let m=2016*12+7;m<2028*12+9;m++) total+=5e6*c.refSalary(end)/c.refSalary(m);
+    return total/180;
+  }
+  const h=c.bhxhSummary(),l=c.bhxhLumpSum();
+  assert.equal(h.nnRules.windowMonths,180);
+  assert.equal(h.nnRules.firstComp,2013*12);
+  near(h.avg,expected(h.retStart));
+  near(l.amount,expected(l.eligMonth)*29.5);
+  const r=c.compareOptimize({xSave:5,yPension:6,lifeAge:85,contribRate:22,bStart:10e6,bGrow:'flat',bStep:5e6,maxAge:100});
+  near(r.avg0,h.avg);
+});
+test('BHXH: tự nguyện trước 2016 không đổi mốc bắt buộc, DN từ 01/2016 dùng CPI',()=>{
+  const c=fresh(40),s=c.state;
+  s.birthYear=1988;s.gender='male';
+  s.periods=[
+    {from:'2014-01',to:'2014-12',type:'tn',bh:3e6,growth:0},
+    {from:'2016-01',to:'2016-07',type:'dn',bh:4e6,growth:0},
+    {from:'2020-01',to:'2021-12',type:'nn',bh:5e6,growth:0}
+  ];
+  const h=c.bhxhSummary();
+  assert.equal(h.nnRules.firstComp,2016*12);
+  assert.equal(h.nnRules.windowMonths,240);
+  assert.equal(h.nnRules.useRef,false);
+  assert.equal(c.compareRecs(null,s.infl).nnUseRef,false);
+  s.periods.pop();
+  assert.equal(c.bhxhSummary().nnRules,null);
+});

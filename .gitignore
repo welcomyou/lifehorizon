@@ -23,6 +23,15 @@ audit/2026-10-04-debt/*
 !audit/2026-10-11-logic-fix/
 audit/2026-10-11-logic-fix/*
 !audit/2026-10-11-logic-fix/golden-baseline.json
+!audit/2026-12-16-risk-capital/
+audit/2026-12-16-risk-capital/*
+!audit/2026-12-16-risk-capital/golden-baseline.json
+!audit/2026-12-19-etf/
+audit/2026-12-19-etf/*
+!audit/2026-12-19-etf/golden-baseline.json
+!audit/2026-12-19-bhxh/
+audit/2026-12-19-bhxh/*
+!audit/2026-12-19-bhxh/golden-baseline.json
 
 # ---- Sao lưu dự án cũ (chứa snapshot hồ sơ + docs thời điểm) ----
 backups/

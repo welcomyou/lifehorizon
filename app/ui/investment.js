@@ -1,7 +1,7 @@
 'use strict';
 /* [ui/investment.js] Tab 6 — trình kéo lợi suất theo năm cho 3 chuỗi (vàng/CP/BĐS): kéo chấm giữ hình
    dạng log 12 tháng của năm đó, đổi CAGR/σ tạo lại chuỗi (core/series.js), Sinh chuỗi đổi seed.
-   GHI state.series[key] (kéo chấm sửa trực tiếp chuỗi tháng) + state.seriesMeta[key].cagr sau khi thả.
+   GHI state.series[key] (kéo chấm sửa trực tiếp chuỗi tháng).
    Biểu đồ lãi vay thứ tư là đường bậc thang từ debtFloatingRates; có bộ sinh
    kịch bản lãi riêng theo năm, không dùng mô hình lợi suất tài sản. */
 /* ---- Trình kéo lợi suất: hiển thị điểm THEO NĂM cho gọn; chuỗi chi tiết THEO THÁNG (ẩn) dùng tính NAV từng tháng ---- */
@@ -46,15 +46,17 @@ function renderSeriesChart(boxId, key, title, color){
   function cagrYearly(a){ return Math.pow(1+seriesCAGR(a), 12)-1; } // CAGR tháng → quy ra năm
   /* U04 — tooltip cho giá trị đủ chính xác của tham số đang dùng (ô hiển thị làm tròn 0,1%) */
   var cagrTip='Ô hiển thị làm tròn 0,1%. Tham số CAGR chính xác: '+fmtNumVN(meta.cagr*100,4)+'%/năm · đường hiện tại thực tế: '+fmtNumVN(cagrYearly(arr)*100,4)+'%/năm';
-  var sigmaTip='Mức biến động mục tiêu: '+fmtNumVN(meta.sigma*100,4)+'% (năm hóa từ lợi suất log tháng). '+
+  var limit=marketSigmaLimit(key);
+  var sigmaTip='Độ lệch chuẩn mục tiêu: '+fmtNumVN(meta.sigma*100,4)+'%. '+
     (key==='land'?'Biên kịch bản có thể làm giảm biến động thực tế.':
+      key==='cp'?'Độ lệch chuẩn lợi suất log tháng × √12. Từng năm có thể tăng hoặc giảm khác nhau.':
       'Mức dao động bị giới hạn theo dữ liệu tham chiếu nên có thể thấp hơn mức nhập.');
   var s = '<div class="top"><b>'+title+'</b><span class="badge" id="badge-'+key+'">Kịch bản này '+pct(cagrYearly(arr))+'</span>'+
     '<span class="badge live" id="live-'+key+'">kéo để chỉnh</span>'+
     '<label title="'+esc(cagrTip)+'">Tăng trưởng kỳ vọng (%/năm)<input type="text" inputmode="decimal" class="num" data-sm="cagr" data-key="'+key+'" value="'+vnNumStr(cPct)+'"></label>'+
-    '<label title="'+esc(sigmaTip)+'">Độ biến động (%/năm)<input type="text" inputmode="decimal" class="num" data-sm="sigma" data-key="'+key+'" value="'+vnNumStr(sPct)+'"></label>'+
+    '<label title="'+esc(sigmaTip)+'">Độ lệch chuẩn (%)<input type="text" inputmode="decimal" class="num" data-sm="sigma" data-key="'+key+'" value="'+vnNumStr(sPct)+'"></label>'+
     '<button type="button" class="btn mini ghost" data-rg="'+key+'" title="Tạo lại biểu đồ theo mức tăng trưởng kỳ vọng">⟳ Tạo kịch bản mới</button></div>';
-  var limit=marketSigmaLimit(key);
+  if(key==='cp')s+='<div class="hint">Độ lệch chuẩn của chuỗi này: '+pct(annualizedVol(arr))+'. Kéo điểm cam để chỉnh từng năm.</div>';
   if(meta.sigma>limit)s+='<div class="hint" style="color:#92400e">Độ biến động được giới hạn ở '+fmtNumVN(limit*100,2)+'%/năm. Nhập cao hơn cũng không làm tăng biến động.</div>';
   s += '<div class="svgbox"><svg id="svg-'+key+'" viewBox="0 0 '+W+' '+H+'">';
   s += '<rect x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(H-T-B)+'" fill="#f8fafc"/>';
@@ -79,8 +81,8 @@ function renderSeriesChart(boxId, key, title, color){
   s += '<text x="'+(W-R-2)+'" y="'+(H-8)+'" text-anchor="end" font-size="10" fill="#94a3b8">tháng →</text>';
   s += '</svg></div>';
   var box = $(boxId);
-  if(box.__html === s) return; /* F07 — không đổi thì giữ nguyên SVG/handler/focus (kéo chấm không bị ngắt) */
-  box.__html = s; box.innerHTML = s;
+  if(box.__html === s && box.__series===arr) return; /* F07 — không đổi thì giữ nguyên SVG/handler/focus (kéo chấm không bị ngắt) */
+  box.__series=arr; box.__html = s; box.innerHTML = s;
   box.querySelectorAll('[data-sm]').forEach(function(inp){
     inp.addEventListener('change', function(){
       var value=numParseVN(inp.value)/100;state.seriesMeta[key][inp.dataset.sm]=value;
@@ -245,6 +247,8 @@ function renderDebtRateChart(){
       var c=svg.querySelector('circle[data-y="'+y+'"]');if(c)c.setAttribute('r','6');hover=y;showTip(y,ev);return;
     }
     var v=Math.round(Math.max(0,Math.min(100,(1-(p.y-T)/(H-T-B))*top))*10)/10;
+    if(!changed&&drag+1<n&&!state.debtFloatingRates.some(function(r){return r.fromY===drag+1;}))
+      state.debtFloatingRates.push({fromY:drag+1,rate:rates[drag+1]});
     var row=state.debtFloatingRates.find(function(r){return r.fromY===drag;});
     if(!row){row={fromY:drag,rate:v};state.debtFloatingRates.push(row);}
     row.rate=v;changed=true;
@@ -267,4 +271,24 @@ function renderDebtRateChart(){
     if(changed)setTimeout(function(){refresh();},0);
   }
   svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+}
+
+async function resetInvestmentDefaults(group){
+  var plan=state,scenario=group==='scenarios';
+  var ok=await appDialog({title:'Reset giá trị mặc định?',
+    html:scenario?'Thay các đường lợi suất và lãi vay, kể cả điểm đã chỉnh.':'Chỉ đặt lại lãi suất, phí và chênh lệch mua–bán vàng.',
+    okText:'Đặt lại',cancelText:'Hủy'});
+  if(!ok||plan!==state)return;
+  if(scenario){
+    ['seriesMeta','seriesSeeds','scenarioSeed','debtFloatingRates','debtRateGenerator'].forEach(function(k){
+      state[k]=JSON.parse(JSON.stringify(defaultState[k]));
+    });
+    state.series={gold:[],cp:[],land:[]};
+    ['scGold','scCP','scLand','scDebtRate'].forEach(function(id){delete $(id).__html;});
+  }else{
+    state.rates=Object.assign({},defaultState.rates);
+    state.goldSpread=defaultState.goldSpread;
+    writeRateInputs();
+  }
+  refresh();
 }

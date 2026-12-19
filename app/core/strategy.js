@@ -6,7 +6,7 @@
 var INVESTMENT_KEYS=['tk','tp','cp','gold'];
 var INVESTMENT_NAMES={target:'Giữ tỷ trọng mục tiêu',bucket:'Dự phòng theo số tháng chi',glide:'Đổi tỷ trọng dần'};
 var STRATEGY_VERSION=1;
-var STRATEGY_ENGINE_VERSION=19; // Hồi quy 60 tháng, đối chiếu 12 tháng cuối.
+var STRATEGY_ENGINE_VERSION=31;
 // v7 lifePlan is the editable source. Older structures remain only for import compatibility.
 // v3 (đợt 63) — income.growth là TỐC ĐỘ TĂNG DANH NGHĨA TỔNG từ tháng gốc: mặc định bằng lạm phát,
 // 0 = đứng nguyên số nhập mọi năm (thu theo giá quy định). v2 cũ: growth là tăng thật SAU lạm phát
@@ -187,13 +187,15 @@ function investmentForecast(withBhxh){
       if(state.pensionMode==='simple')pensioners.forEach(function(p){pension+=pensionMonthly(p.amount,p.start,p.growth,state.infl,NOW,m);});
       else if(summary.eligible&&m>=summary.retStart)pension=summary.pension*Math.pow(1+state.pensionIdx/100,Math.floor((m-summary.retStart)/12));
     }
-    rows.push({m:m,salary:income,pension:pension,expense:expensesAtY(y),eventOut:(events[i]||0)+plotExpenseAt(m)+debtRows[i].purchase,eventIn:inflows[i]||0,debtPayment:debtRows[i].payment,loanDraw:debtRows[i].draw});
+    rows.push({m:m,salary:income,pension:pension,expense:expensesAtY(y),eventOut:(events[i]||0)+plotExpenseAt(m)+debtRows[i].purchase,eventIn:inflows[i]||0,debtPayment:debtRows[i].payment,loanDraw:debtRows[i].draw,propertyPurchase:debtRows[i].purchase,purchaseLoanDraw:debtRows[i].purchaseDraw});
   }
   return rows;
 }
-// Reserve covers current living expense and scheduled debt payment, regardless of income.
+// Chi sinh hoạt theo mức hiện tại, nợ theo từng kỳ sắp đến.
 function investmentReserve(forecast,mi,n){
-  return (forecast[mi]?forecast[mi].expense+(forecast[mi].debtPayment||0):0)*n;
+  var amount=forecast[mi]?forecast[mi].expense*n:0;
+  for(var i=mi+1;i<=mi+n&&i<forecast.length;i++)amount+=forecast[i].debtPayment||0;
+  return amount;
 }
 // Recurring cash-flow regimes are suggestions, not automatic changes to an adopted plan.
 function investmentFlowPeriods(){
@@ -201,7 +203,7 @@ function investmentFlowPeriods(){
   rows.forEach(function(r,i){
     var rent=0;state.landPlots.forEach(function(p){
       if(!p.rent||(p.saleYear!=null&&r.m>p.saleYear*12+11))return;
-      if(i===plotOwnIdx(p)&&(state.debts||[]).some(function(d){return d.startMonth!=null&&d.plotId===p.id;}))return;
+      if(i===plotOwnIdx(p)&&plotPurchased(p))return;
       rent+=plotRentAt(p,i);
     });
     var net=r.salary+r.pension+rent-r.expense-(r.debtPayment||0),type=net>=-1e-6?'surplus':r.pension>0?'pension':'bridge',last=groups[groups.length-1];

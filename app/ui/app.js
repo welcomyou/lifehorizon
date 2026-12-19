@@ -19,7 +19,7 @@
     'ui/setup.js':['readInputs','renderTab1','renderPlots','renderMilestones','renderEvents','renderIncomePeriods'],
     'ui/debt.js':['renderDebts','renderDebtSchedule'],
     'ui/bhxh.js':['renderPeopleTabs','renderPersonMeta','renderPensionDetails','renderFamilySummary','applyAutoPensionFor','writePensionInputs'],
-    'ui/investment.js':['renderSeriesChart','renderDebtRateChart'],
+    'ui/investment.js':['renderSeriesChart','renderDebtRateChart','resetInvestmentDefaults'],
     'ui/results.js':['drawMainChart','drawAllocChart','renderSimulationResults'],
     'ui/compare.js':['renderCompareTab'],
     'core/profiles.js':['PROFILE_FORMAT','PROFILE_VERSION','newProfileId','buildProfile','parseProfileText','profileStructuralErrors'],
@@ -46,7 +46,7 @@ document.addEventListener('focusout', function(ev){
   if(!el || !el.classList || !el.classList.contains('num')) return;
   var t = String(el.value).trim();
   if(t === '')return;
-  var v = numParseVN(t);
+  var v = numVal(el);
   if(!isNaN(v)) el.value = vnNumStr(v);
 });
 /* Đ68 — chặn lăn chuột đổi giá trị: trình duyệt tự tăng/giảm ô number đang focus khi lăn chuột;
@@ -98,6 +98,7 @@ function refresh(){
   renderTabBanner(vs);
   renderSampleBadge();
   var signature=stateSig(state);
+  if(riskWorker&&signature!==stateSignature)stopRisk();
   stateSignature=signature;
   if(signature!==lastRiskSignature){$('riskOut').textContent=typeof prRiskRun!=='undefined'&&prRiskRun?'Dữ liệu đã thay đổi. Hãy kiểm tra lại.':'';lastRiskSignature=signature;}
   $('migrationNotice').textContent=migrationMessages.join(' ');
@@ -126,18 +127,21 @@ function refresh(){
 }
 
 /* Đổ state trở lại các ô nhập tĩnh trong HTML (các danh sách động tự render từ state trong refresh) */
-function writeInputs(){
-  $('riskSellEarly').checked=state.riskSellEarly!==false;
-  $('startMonth').value=('0'+(state.startMonth%12+1)).slice(-2)+'/'+Math.floor(state.startMonth/12);
-  $('mainName').value=state.mainName||'';
-  $('birthYear').value=vnNumStr(state.birthYear);$('gender').value=state.gender;$('simYears').value=vnNumStr(state.simYears);$('infl').value=vnNumStr(state.infl);
-  ['mmf','tk','tp','cp'].forEach(function(k){$('a'+k.toUpperCase()).value=fmtMoney(state.assets[k]);});
-  $('goldChi').value=vnNumStr(state.goldChi);$('goldPrice').value=fmtMoney(state.goldPrice);$('goldSpread').value=vnNumStr(Math.round(state.goldSpread*100)/100);   /* làm tròn 2 chữ số — bản lưu cũ tính chênh lệch từ giá mua/bán có nhiễu float */
+function writeRateInputs(){
+  $('goldSpread').value=vnNumStr(state.goldSpread);
   $('rMMF').value=vnNumStr(state.rates.mmf);$('rTK').value=vnNumStr(state.rates.tk);$('rTP').value=vnNumStr(state.rates.tp);
   $('rTKShort').value=vnNumStr(state.rates.tkShort);$('rTKMedium').value=vnNumStr(state.rates.tkMedium);
   $('tpEarlyFee').value=vnNumStr(state.rates.tpEarlyFee===undefined?2:state.rates.tpEarlyFee);
   $('tpMinMonths').value=vnNumStr(state.rates.tpMinMonths===undefined?12:state.rates.tpMinMonths);
   $('cpBuyFee').value=vnNumStr(state.rates.cpBuyFee||0);$('cpSellFee').value=vnNumStr(state.rates.cpSellFee||0);
+}
+function writeInputs(){
+  $('startMonth').value=('0'+(state.startMonth%12+1)).slice(-2)+'/'+Math.floor(state.startMonth/12);
+  $('mainName').value=state.mainName||'';
+  $('birthYear').value=vnNumStr(state.birthYear);$('gender').value=state.gender;$('simYears').value=vnNumStr(state.simYears);$('infl').value=vnNumStr(state.infl);
+  ['mmf','tk','tp','cp'].forEach(function(k){$('a'+k.toUpperCase()).value=fmtMoney(state.assets[k]);});
+  $('goldChi').value=vnNumStr(state.goldChi);$('goldPrice').value=fmtMoney(state.goldPrice);
+  writeRateInputs();
   $('sellRule').value=state.sellRule;
   if(typeof cmpWrite==='function')cmpWrite();   /* Tab 8 — Tối ưu đóng BHXH */
   writePensionInputs();
@@ -223,27 +227,61 @@ if(navSel){
   });
   navSel.onchange = function(){ navSetTab(navSel.value); refresh(); };
 }
-/* ===== Nút ⓘ cạnh tiêu đề header — popup giới thiệu phần mềm + link mã nguồn mở (yêu cầu 04/10) ===== */
-var aboutBtn = $('aboutBtn');
-if(aboutBtn){
-  aboutBtn.onclick = function(){
-    appDialog({
-      title: 'Về LifeHorizon',
-      html:
-        '<p><b>LifeHorizon</b> mô phỏng dòng tiền cuộc đời theo tháng: lương, chi phí, BHXH ' +
-        '(hưu, rút một lần), tài sản (tiết kiệm, quỹ đầu tư, vàng, bất động sản) và kế hoạch ' +
-        'đầu tư – rút tiền theo từng giai đoạn của Tab 7.</p>' +
-        '<ul style="margin:8px 0; padding-left:18px;">' +
-        '<li>Mọi phép tính chạy ngay trong trình duyệt của anh/chị — dữ liệu chỉ lưu trên máy, không gửi đi đâu.</li>' +
-        '<li>Sao lưu hoặc chuyển máy qua <b>Quản lý → Nhập/Xuất JSON</b>.</li>' +
-        '<li>Số liệu mang tính mô phỏng, kết luận chỉ đúng với kịch bản đang nhập — không phải tư vấn tài chính.</li>' +
-        '</ul>' +
-        '<p>Mã nguồn mở trên GitHub: ' +
-        '<a href="https://github.com/welcomyou/lifehorizon" target="_blank" rel="noopener noreferrer">github.com/welcomyou/lifehorizon</a></p>',
-      okText: 'Đóng'
+/* Hướng dẫn dùng cùng mã và thứ tự với thanh điều hướng chính. */
+function initGuide(){
+  // Dùng chung nguyên tắc cho hướng dẫn và bảng kế hoạch ở Tab 7.
+  $('yearPrinciples').innerHTML=$('guidePrinciples').innerHTML;
+  var dialog=$('guide'), list=$('guideTabs');
+  var tabs=[];
+  function show(tab){
+    tabs.forEach(function(button){
+      var active=button===tab;
+      button.setAttribute('aria-selected',String(active));
+      button.tabIndex=active?0:-1;
+      var panel=$(button.getAttribute('aria-controls'));
+      panel.hidden=!active;
+      if(active)panel.scrollTop=0;
     });
+    tab.focus({preventScroll:true});
+    tab.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function addTab(key,label){
+    var panel=$('guide-'+key);
+    var button=document.createElement('button');
+    button.type='button';
+    button.id='guide-tab-'+key;
+    button.textContent=label;
+    button.setAttribute('role','tab');
+    button.setAttribute('aria-controls',panel.id);
+    panel.setAttribute('role','tabpanel');
+    panel.setAttribute('aria-labelledby',button.id);
+    panel.tabIndex=0;
+    button.onclick=function(){show(button);};
+    list.appendChild(button);
+    tabs.push(button);
+  }
+  Array.from($('navTabsSelect').options).forEach(function(option){
+    addTab(option.value,option.textContent.replace(' · ','. '));
+  });
+  addTab('about','Về LifeHorizon');
+  list.onkeydown=function(event){
+    var index=tabs.indexOf(event.target);
+    var next={ArrowRight:index+1,ArrowLeft:index-1,Home:0,End:tabs.length-1};
+    if(!Object.hasOwn(next,event.key))return;
+    event.preventDefault();
+    show(tabs[(next[event.key]+tabs.length)%tabs.length]);
   };
+  $('aboutBtn').onclick=function(){
+    var key=document.querySelector('nav button.active').dataset.tab;
+    dialog.showModal();
+    show($('guide-tab-'+key));
+  };
+  $('guideClose').onclick=function(){dialog.close();};
 }
+initGuide();
+
+$('resetRates').onclick=function(){resetInvestmentDefaults('rates');};
+$('resetScenarios').onclick=function(){resetInvestmentDefaults('scenarios');};
 
 document.querySelectorAll('input, select').forEach(function(el){
   if(el.id === 'navTabsSelect') return;   /* dropdown tab tự xử lý change phía trên */

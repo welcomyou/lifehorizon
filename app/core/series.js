@@ -3,7 +3,7 @@
    QUYỀN GHI state (nơi duy nhất ngoài persist.js): state.series, state.seriesV,
    state.seriesSeeds (regenerateSeries).
    ĐỌC: state.simYears/scenarioSeed/seriesSeeds/seriesMeta/infl/birthYear. riskCheck chạy runSim
-   với bộ đoạn lịch sử mới mỗi kịch bản và seed mới mỗi lượt — không ép CAGR, không đổi state. */
+   với bộ đoạn lịch sử mới mỗi kịch bản và seed chung trong một lượt — không ép CAGR, không đổi state. */
 function ensureSeries(){
   if(!Number.isInteger(state.simYears)||state.simYears<1||state.simYears>100) return;
   var count=state.simYears*12, world=makeWorld(state.scenarioSeed,state.simYears);
@@ -49,27 +49,38 @@ function riskScenarioSeries(metas, years, seed, index){
     land:generateMonthly('land',metas.land,years,landSeed,makeWorld(marketSeed,years),false)
   };
 }
-// OLS slope in real VND/year. Mean absolute net worth keeps the scale positive
-// even when a path crosses zero. Center time to eliminate the intercept.
+var TREND_BAND=0.015;
+// Estimate annual growth of real net worth from all monthly observations.
+// With nonpositive balances, a log growth rate is undefined. Use the slope
+// in real VND/year relative to mean absolute net worth for the whole window.
 function trendFit(path,limit){
-  var n=Math.min(path.length,limit),xy=0,xx=0,scale=0;
+  var n=Math.min(path.length,limit),start=path.length-n,xy=0,xx=0,scale=0;
+  if(n<2)return {rate:0,method:'linear'};
+  var positive=true;
+  for(var j=start;j<path.length;j++){
+    if(path[j]<=0){positive=false;break;}
+  }
+  var origin=positive?Math.log(path[start]):0;
   for(var i=0;i<n;i++){
-    var x=i-(n-1)/2,y=path[path.length-n+i];
-    xy+=x*y;
+    var x=i-(n-1)/2,y=path[start+i];
+    xy+=x*(positive?Math.log(y)-origin:y);
     xx+=x*x;
-    scale+=Math.abs(y);
+    if(!positive)scale+=Math.abs(y);
   }
-  return {annual:xx?12*xy/xx:0,scale:n?scale/n:0};
+  var annual=12*xy/xx;
+  return positive?{rate:Math.expm1(annual),method:'log'}:
+    {rate:scale?annual/(scale/n):0,method:'linear'};
 }
-function trendWindows(path,tolerance){
-  var long=trendFit(path,60),recent=trendFit(path,12);
-  var band=tolerance||{long:long.scale*.01,recent:recent.scale*.01};
-  // A material reversal in the last year means the direction is uncertain.
-  function direction(slope,threshold){
-    return Math.abs(slope)<=threshold*(1+1e-10)?0:Math.sign(slope);
-  }
-  var a=direction(long.annual,band.long),b=direction(recent.annual,band.recent);
-  return {falling:a<0&&b<=0,rising:a>0&&b>=0,change:long.annual,tolerance:band};
+// Use the full horizon even if the capital evaluator only kept the tail.
+function trendMonths(totalMonths){
+  return Math.max(2,Math.round(totalMonths/5));
+}
+function trendWindows(path,totalMonths){
+  var span=trendMonths(totalMonths==null?path.length:totalMonths);
+  var fit=trendFit(path,span);
+  // Keep both boundaries inclusive despite floating point roundoff.
+  var band=TREND_BAND+1e-12;
+  return {falling:fit.rate < -band,rising:fit.rate > band,rate:fit.rate,method:fit.method};
 }
 // Locate the last peak of the smoothed path leading into the decline or first gap.
 function declineStart(path,end){
@@ -89,83 +100,194 @@ function declineStart(path,end){
   }
   return peak-last>Math.max(1,Math.abs(peak)*.02)?idx:null;
 }
-function reserveFactors(count){
-  var real=[],nominal=[];
-  for(var i=1;i<=count;i++){
-    var value=Math.pow(1+state.rates.tk/100,i/12);
-    nominal.push(value);
-    real.push(value/Math.pow(1+state.infl/100,i/12));
-  }
-  return {real:real,nominal:nominal,change:trendWindows(real).change};
+function meanAge(sum,n){return n?Math.round(sum/n*10)/10:null;}
+function nextRiskSeed(previous){
+  var seed=typeof crypto!=='undefined'&&typeof crypto.getRandomValues==='function'
+    ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random()*0x100000000);
+  return seed===previous?(seed+1)>>>0:seed;
 }
-// The reserve is isolated from rebalancing. Each missing dong is drawn at month end.
-// With starting capital K, real net worth at t = base[t] + (K - drawsPV[t])*real[t].
-function reservePlan(trace,factors){
-  var cash=0,base=trace.map(function(m,i){
-    cash+=m.gap/factors.nominal[i];
-    return m.net-cash*factors.real[i];
+
+// Preserve the opening mix at liquidation value. Whole chi only, with change in MMF.
+function scaledCapital(base,percent){
+  var a=base.assets,bid=base.goldPrice*(1-base.goldSpread/100);
+  var total=a.mmf+a.tk+a.tp+a.cp+base.goldChi*bid;
+  var chi=base.goldChi+Math.floor(base.goldChi*percent/100);
+  var assets={mmf:a.mmf,tk:a.tk,tp:a.tp,cp:a.cp};
+  ['mmf','tk','tp','cp'].forEach(function(k){assets[k]+=Math.round(a[k]*percent/100);});
+  assets.mmf+=Math.round((base.goldChi*percent/100-(chi-base.goldChi))*bid);
+  var value=assets.mmf+assets.tk+assets.tp+assets.cp+chi*bid;
+  return {percent:percent,assets:assets,goldChi:chi,total:value,extra:value-total};
+}
+
+// A batch evaluator owns its market paths and forecast for one immutable risk run.
+// Keep the same indices on each worker, even when we reorder paths after a trial.
+function capitalEvaluator(withBhxh,seed){
+  var base=state,paths=[],forecast=investmentForecast(withBhxh);
+  return function(plan,indices){
+    var saved=state;
+    state=plan?Object.assign({},base,{assets:plan.assets,goldChi:plan.goldChi}):base;
+    try{
+      return indices.map(function(idx){
+        var sr=paths[idx]||(paths[idx]=riskScenarioSeries(base.seriesMeta,base.simYears,seed,idx));
+        if(!plan)return riskOutcome(withBhxh,sr);
+        var trace=[],sim=runSim(withBhxh,{compact:true,
+          trace:trace,series:sr,capitalForecast:forecast});
+        if(sim.firstShort>=0)return 0;
+        var trend=trendWindows(trace.map(function(m){return m.net;}),base.simYears*12);
+        return trend.falling?1:trend.rising?3:2;
+      });
+    }finally{state=saved;}
+  };
+}
+
+// The same search drives synchronous tests and the browser worker pool.
+function capitalSearch(report,withBhxh,seed,progress){
+  var search=capitalTrials(report,progress),step=search.next();
+  if(step.done)return step.value;
+  var evaluate=capitalEvaluator(withBhxh,seed);
+  while(!step.done)step=search.next(evaluate(step.value.plan,step.value.indices));
+  return step.value;
+}
+var CAPITAL_MAX_EXTRA=(100-1)*100;
+function* capitalTrials(report,progress){
+  var base=state,d=report.detail,n=report.n,initial=scaledCapital(base,0);
+  var levels=[70,80,90].map(function(rate){
+    return {rate:rate,goals:[null,null,null]};
   });
-  // Keep the original materiality threshold: simply adding idle cash must not hide a fall.
-  var original=trendWindows(trace.map(function(m){return m.net;})),tolerance=original.tolerance;
-  function check(k){return trendWindows(base.map(function(x,i){return x+k*factors.real[i];}),tolerance);}
-  var amount=Math.ceil(cash),t=check(amount);
-  if(t.falling){
-    if(factors.change<=1e-12)amount=null;
-    else{
-      // A positive real yield improves every comparison. Bracket at a flat regression line,
-      // then find the smallest whole-dong reserve that clears the trend test.
-      var lo=amount,hi=amount+Math.ceil(-t.change/factors.change);
-      if(!Number.isSafeInteger(hi)||check(hi).falling)amount=null;
-      else{
-        while(hi-lo>1){
-          var mid=lo+Math.floor((hi-lo)/2);
-          if(check(mid).falling)lo=mid;
-          else hi=mid;
+  var order=Array.from({length:n},function(_,i){return i;}),tested=new Set();
+  var ranks=new Array(n).fill(0);
+  function record(plan,counts){
+    tested.add(plan.percent);
+    levels.forEach(function(level){
+      counts.forEach(function(count,k){
+        var old=level.goals[k];
+        if(count*100>=level.rate*n&&(!old||old.percent>plan.percent))level.goals[k]=plan;
+      });
+    });
+  }
+  record(initial,[n-d.affected,n-d.affected-d.declining,d.rising]);
+  var phase='Tìm khoảng vốn';
+  // Estimate the remaining trials for the progress display only. Each
+  // refinement halves the distance to the previous tested capital level.
+  var coarseLeft=0;
+  function estimatedTrials(){
+    var remaining=coarseLeft;
+    levels.forEach(function(level){
+      level.goals.forEach(function(goal){
+        if(!goal){
+          // An unreached goal needs refinement only if a later probe succeeds.
+          remaining+=Math.min(3,coarseLeft/4);
+          return;
         }
-        amount=hi;
+        var lower=0;
+        tested.forEach(function(x){if(x<goal.percent)lower=Math.max(lower,x);});
+        remaining+=Math.ceil(Math.log2(Math.max(1,goal.percent-lower)));
+      });
+    });
+    return Math.max(1,remaining);
+  }
+  function* trial(p){
+    if(tested.has(p))return;
+    var plan=scaledCapital(base,p),counts=[0,0,0];
+    // A candidate is settled once every cell it could improve is either
+    // already reached or impossible even if all remaining paths pass.
+    var pending=[];
+    levels.forEach(function(l){
+      l.goals.forEach(function(g,k){
+        if(!g||g.percent>p)pending.push({goal:k,need:Math.ceil(l.rate*n/100)});
+      });
+    });
+    if(!pending.length)return;
+    if(progress)progress(p,0,phase,estimatedTrials());
+    for(var j=0;j<n;){
+      var size=250;
+      if(j+size>=n){
+        var needed=Math.max(...pending.map(function(t){return t.need-counts[t.goal];}));
+        size=Math.min(size,needed);
+      }
+      var indices=order.slice(j,j+size);
+      var batch=yield {plan:plan,indices:indices};
+      for(var b=0;b<batch.length;b++){
+        var rank=batch[b];
+        ranks[indices[b]]=rank;
+        for(var k=0;k<rank;k++)counts[k]++;
+      }
+      j+=indices.length;
+      pending=pending.filter(function(t){
+        var c=counts[t.goal];
+        return c<t.need&&c+n-j>=t.need;
+      });
+      if(!pending.length)break;
+      if(progress&&size>1)progress(p,j,phase);
+    }
+    record(plan,counts);
+    order.sort(function(a,b){return ranks[a]-ranks[b];});
+  }
+  if(initial.total>0&&!levels[levels.length-1].goals[2]){
+    // Share coarse probes and refine each first observed crossing to one percentage point.
+    var limit=CAPITAL_MAX_EXTRA;
+    while(limit>0){
+      var candidate=scaledCapital(base,limit);
+      if(candidate.goldChi<=1e9&&Object.values(candidate.assets).every(function(v){return v<=1e16;}))break;
+      limit--;
+    }
+    var grid=[1,2,4,8,16,32,64,128,256,512,1000,2000,4000,4900,7400].filter(function(p){return p<limit;});
+    if(limit)grid.push(limit);
+    for(var p of grid){
+      coarseLeft=grid.length-grid.indexOf(p);
+      yield* trial(p);
+      if(levels[levels.length-1].goals[2])break;
+    }
+    coarseLeft=0;
+    phase='Thu hẹp khoảng vốn cho các mốc 70–90%';
+    for(var level of levels){
+      for(var k=0;k<3;k++){
+        var g=level.goals[k];
+        if(!g||!g.percent)continue;
+        var low=Math.max(...Array.from(tested).filter(function(x){return x<g.percent;}));
+        while(level.goals[k].percent-low>1){
+          var mid=Math.floor((low+level.goals[k].percent)/2);
+          yield* trial(mid);
+          if(level.goals[k].percent>mid)low=mid;
+        }
       }
     }
   }
-  return {cash:Math.ceil(cash),amount:amount,check:check,original:original};
+  var result={initial:initial.total,levels:levels};
+  if(limit<CAPITAL_MAX_EXTRA)result.limit=limit;
+  return result;
 }
-function meanAge(sum,n){return n?Math.round(sum/n*10)/10:null;}
-function riskCheck(nRuns,withBhxh,seed){
-  nRuns=nRuns||1000; withBhxh=withBhxh!==false;
-  // Mỗi lượt người dùng chạy lấy seed mới. Seed tường minh chỉ phục vụ kiểm thử tái lập;
-  // seed 0 dùng để đối chiếu phiên bản mô hình hiện hành trong golden.
-  if(seed===undefined||seed===null){
-    seed=typeof crypto!=='undefined'&&typeof crypto.getRandomValues==='function'
-      ? crypto.getRandomValues(new Uint32Array(1))[0]
-      : Math.floor(Math.random()*0x100000000);
-  }
-  seed=seed>>>0;
+
+// Keep only the data needed for the base report when returning from a worker.
+function riskOutcome(withBhxh,series){
+  var trace=[],sim=runSim(withBhxh,{series:series,compact:true,trace:trace});
+  var path=trace.map(function(m){return m.net;}),failed=sim.firstShort>=0,trend=trendWindows(path);
+  return {liquid:sim.years[sim.years.length-1].end.liquid,retireIdx:sim.retireIdx,
+    firstShort:sim.firstShort,firstEmergencySale:sim.firstEmergencySale,realRequired:sim.realRequired,
+    realShortfall:sim.realShortfall,shortMonths:sim.shortMonths,longestShort:sim.longestShort,
+    rising:trend.rising,falling:trend.falling,
+    start:failed||trend.falling?declineStart(path,failed?sim.firstShort-NOW+1:path.length):null};
+}
+function riskCheck(nRuns,withBhxh,seed,progress,outcomes){
+  nRuns=nRuns||1000;withBhxh=withBhxh!==false;
+  seed=(seed==null?nextRiskSeed():seed)>>>0;
   var liq=[], ages=[], shortTot=0, disc=Math.pow(1+state.infl/100,state.simYears);
   var ratios=0,durations=0,runs=0,retire;
-  var factors=reserveFactors(state.simYears*12),plans=[],declining=0,rising=0;
+  var declining=0,rising=0;
   var onset=[0,0],observed=[0,0],outAge=0;
-  var riskSale=state.riskSellEarly!==false;
   var d={soldToCover:0,soldAndShort:0,soon:0,beforeRetire:0,earlyRetire:0,later:0};
   for(var i=0;i<nRuns;i++){
-    var sr=riskScenarioSeries(state.seriesMeta,state.simYears,seed,i);
-    var trace=[],options={series:sr,compact:true,riskSale:riskSale,trace:trace};
-    var sim=runSim(withBhxh,options), last=sim.years[sim.years.length-1];
-    var path=trace.map(function(m){return m.net;});
+    var sim=outcomes?outcomes[i]:riskOutcome(withBhxh,riskScenarioSeries(state.seriesMeta,state.simYears,seed,i));
     var failed=sim.firstShort>=0,group=failed?1:0;
-    var trend=trendWindows(path);
-    if(!failed&&trend.rising)rising++;
-    if(failed||trend.falling){
+    if(!failed&&sim.rising)rising++;
+    if(failed||sim.falling){
       if(!failed)declining++;
       else outAge+=ageAt(sim.firstShort);
-      var start=declineStart(path,failed?sim.firstShort-NOW+1:path.length);
+      var start=sim.start;
       if(start!=null){onset[group]+=ageAt(NOW+start);observed[group]++;}
     }
-    if(failed&&state.debts.length){
-      // Paying a missed instalment changes the balance and later instalments.
-      options.coverGaps=true;options.trace=[];
-      runSim(withBhxh,options);
-    }
-    plans.push(reservePlan(options.trace,factors));
-    liq.push(last.end.liquid/disc);
+    if(progress&&(i+1)%100===0)progress(0,i+1);
+    liq.push(sim.liquid/disc);
     retire=sim.retireIdx;
     if(sim.firstShort<0){
       if(sim.firstEmergencySale>=0)d.soldToCover++;
@@ -190,7 +312,7 @@ function riskCheck(nRuns,withBhxh,seed){
   d.avgMonths=durations/affected;
   d.avgLongest=runs/affected;
   d.retire=retire;
-  d.riskSale=riskSale;
+  d.riskSale=true;
   d.declining=declining;
   d.rising=rising;
   d.steady=nRuns-ages.length-declining-rising;
@@ -198,19 +320,5 @@ function riskCheck(nRuns,withBhxh,seed){
   d.beforeGapAge=meanAge(onset[1],observed[1]);
   d.onsetCounts=observed;
   d.emptyAge=meanAge(outAge,ages.length);
-  d.cashMax=0;d.reserveMax=0;d.reserveMean=0;
-  plans.forEach(function(p){
-    d.cashMax=Math.max(d.cashMax,p.cash);
-    if(p.amount==null){d.reserveMax=null;d.reserveMean=null;}
-    else if(d.reserveMax!=null){
-      if(p.amount>d.reserveMax){
-        d.reserveMax=p.amount;
-        d.limitingLoss=p.original.falling?-p.original.change:null;
-      }
-      d.reserveMean+=p.amount/nRuns;
-    }
-  });
-  // Check the same amount on every path, including those that originally had no gap.
-  if(d.reserveMax!=null&&plans.some(function(p){return p.check(d.reserveMax).falling;}))d.reserveMax=null;
   return {detail:d,n:nRuns,p10:quantile(.1),p50:quantile(.5),p90:quantile(.9),runOutRate:ages.length/nRuns,medianRunOutAge:ages.length?(ages[Math.floor((ages.length-1)/2)]+ages[Math.floor(ages.length/2)])/2:null,avgShortfall:shortTot/Math.max(1,ages.length)};
 }

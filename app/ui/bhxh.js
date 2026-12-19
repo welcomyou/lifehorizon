@@ -108,6 +108,19 @@ function renderPensionDetails(){   /* giữ tên gọi cũ — giờ vẽ chi ti
   $('psCardTitle').innerHTML='Lương hưu <span class="badge pchip">👤 '+esc(label)+'</span>';
   $('lawCardTitle').innerHTML='Lương hưu quy đổi <span class="badge pchip">👤 '+esc(label)+'</span>';
   $('periodAdjHint').textContent='“Sau bù trượt giá”: bình quân lương đóng của giai đoạn tại năm hưởng hưu '+Math.floor(s.retStart/12)+'; đã tính tăng lương và giới hạn đóng.';
+  var rules = s.nnRules;
+  if(rules){
+    var hint = $('periodAdjHint');
+    var lines = [
+      'Kỳ bình quân lương Nhà nước: '+(rules.windowMonths ? rules.windowMonths/12+' năm cuối' : 'toàn bộ thời gian')+' (bắt đầu đóng Nhà nước '+ymToStr(rules.firstNN)+').',
+      'Điều chỉnh lương Nhà nước theo '+(rules.useRef ? 'mức tham chiếu' : 'chỉ số giá tiêu dùng (CPI)')+' (bắt đầu đóng BHXH bắt buộc '+ymToStr(rules.firstComp)+').'
+    ];
+    lines.forEach(function(line){
+      var row = document.createElement('div');
+      row.textContent = line;
+      hint.appendChild(row);
+    });
+  }
   var warn = $('orderWarn');
   var warnBits=[];
   if(!orderConsistent(P)) warnBits.push('<span>⚠ Thứ tự / thời gian các giai đoạn chưa khớp.</span><button class="btn mini" id="sortBtn">Sắp xếp theo thời gian</button>');

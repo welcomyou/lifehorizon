@@ -129,11 +129,11 @@ function savingsDeficits(forecast,from,plots){
   return forecast.slice(from,from+12).map(function(r,j){
     var rent=0;
     (plots||[]).forEach(function(p){
-      if(p.sold||!p.rent||(p.saleYear!=null&&r.m>p.saleYear*12+11))return;
-      if(from+j===p.own&&(state.debts||[]).some(function(d){return d.startMonth!=null&&d.plotId===p.id;}))return;
+      if(p.sold||p.cancelled||!p.rent||(p.saleYear!=null&&r.m>p.saleYear*12+11))return;
+      if(from+j===p.own&&plotPurchased(p))return;
       rent+=plotRentAt(p,from+j);
     });
-    return Math.max(0,r.expense+r.eventOut+(r.debtPayment||0)-r.salary-r.pension-(r.eventIn||0)-(r.loanDraw||0)-rent);
+    return Math.max(0,r.expense+r.eventOut-(r.propertyPurchase||0)+(r.debtPayment||0)-r.salary-r.pension-(r.eventIn||0)-(r.loanDraw||0)+(r.purchaseLoanDraw||0)-rent);
   });
 }
 function planSavings(book,deficits,cash){
@@ -146,6 +146,7 @@ function runSim(withBhxh,opt){
   var plan=opt.investmentPlan===undefined?effectiveInvestmentPlan():opt.investmentPlan; /* Đợt 14: luôn chạy chiến lược theo giai đoạn — không còn chế độ phân bổ cũ */
   var errors=validateState(plan).filter(function(e){return e.level==='error'&&!e.refOnly;});if(errors.length)throw new Error(errors.map(function(e){return e.msg;}).join(' '));
   var series=opt.series||state.series, count=state.simYears*12;
+  var trendFrom=opt.capitalForecast?count-trendMonths(count):0;
   SERIES_KEYS.forEach(function(k){if(!series[k]||series[k].length!==count||series[k].some(function(r){return !finiteNumber(r)||r<=-1;}))throw new Error('Chuỗi '+k+' không đủ tháng hoặc có lợi suất không hợp lệ.');});
   var summary=bhxhSummary(),a={mmf:state.assets.mmf,cp:state.assets.cp};
   var tp=new FundBook(state.assets.tp,state.rates.tp,
@@ -155,9 +156,29 @@ function runSim(withBhxh,opt){
   var chi=state.goldChi,ask=state.goldPrice,cpIdx=1,cpPeak=1,goldPeak=ask;
   /* Mỗi BĐS có chuỗi giá RIÊNG bắt đầu tick từ tháng sở hữu (ownIdx): BĐS nhận sau không nằm
      trong NAV trước đó; giá trị nhập đã được nhân lạm phát tới tháng nhận thành baseNom. */
-  var plots=state.landPlots.map(function(p){var own=plotOwnIdx(p);return {id:p.id,label:p.label,ownYear:p.ownYear,own:own,baseNom:plotValue(p)*Math.pow(1+state.infl/100,own/12),area:p.area,rent:p.rent,rentVnd:p.rentVnd||0,rentFromYear:p.rentFromYear==null?null:p.rentFromYear,rentGrowth:p.rentGrowth||0,saleYear:p.saleYear,salePrice:p.salePrice,sellable:p.sellable!==false,expenses:p.expenses||[],idx:1,sold:false};});
-  var boughtPlots={};(state.debts||[]).forEach(function(d){if(d.startMonth!=null&&d.plotId)boughtPlots[d.plotId]=true;});
+  var plots=state.landPlots.map(function(p){var own=plotOwnIdx(p);return {id:p.id,label:p.label,acquisition:plotAcquisition(p),ownYear:p.ownYear,own:own,baseNom:plotValue(p)*Math.pow(1+state.infl/100,own/12),area:p.area,rent:p.rent,rentVnd:p.rentVnd||0,rentFromYear:p.rentFromYear==null?null:p.rentFromYear,rentGrowth:p.rentGrowth||0,saleYear:p.saleYear,salePrice:p.salePrice,sellable:p.sellable!==false,expenses:p.expenses||[],idx:1,sold:false};});
+  var boughtPlots=Object.create(null),purchases=[];
   var debts=debtBook();
+  plots.forEach(function(p){
+    if(!plotPurchased(p))return;
+    boughtPlots[p.id]=true;
+    p.purchaseBook=new SavingsBook(0,state.rates.tk);
+    p.purchaseLoan=debts.find(function(b){return b.cfg.plotId===p.id&&b.cfg.startMonth!=null;});
+    purchases.push(p);
+  });
+  function equityNeeded(p){return p.baseNom-(p.purchaseLoan?p.purchaseLoan.cfg.amount:0);}
+  purchases.sort(function(a,b){return a.own-b.own||equityNeeded(a)-equityNeeded(b)||String(a.id).localeCompare(String(b.id));});
+  function purchaseSavings(method){
+    return purchases.reduce(function(sum,p){return sum+p.purchaseBook[method]();},0);
+  }
+  function propertyDeposit(p,term){
+    var rate=(term<6?(state.rates.tkShort===undefined?3:state.rates.tkShort):
+      term<12?(state.rates.tkMedium===undefined?4.5:state.rates.tkMedium):state.rates.tk)/100;
+    var equity=equityNeeded(p);
+    var maturity=p.purchaseBook.lots.reduce(function(sum,l){return sum+l.principal*(1+l.rate*l.term/12);},0);
+    return {principal:Math.max(0,equity-maturity)/(1+rate*term/12),age:0,term:term,rate:rate};
+  }
+  function ownsPlot(p,mi){return !p.sold&&!p.cancelled&&mi>=p.own&&(!p.purchaseBook||p.acquired);}
   var realRequired=0,shortMonths=0,streak=0,longestShort=0;
   var years=[],months=[],firstShort=-1,shortfall=0,realShortfall=0,firstEmergencySale=-1,pensionGot=0,evIn=0,evOut=0,landSold=0,initial=0,curMi=0;
   /* MMF là nguồn chi trực tiếp; nhãn nguồn theo tiền đã rút từ MMF. Tiền bán tài sản nạp vào
@@ -177,7 +198,8 @@ function runSim(withBhxh,opt){
     if(left>.01)throw new Error('Đối chiếu nguồn MMF không khớp tại '+ymToStr(NOW+curMi)+'.');
     return out;
   }
-  var forecast=investmentForecast(withBhxh),previousStage=null,cpHistory=[1];
+  // A sale or debt payoff mutates forecast rows. Clone before each capital trial.
+  var forecast=opt.capitalForecast?opt.capitalForecast.map(function(r){return Object.assign({},r);}):investmentForecast(withBhxh),previousStage=null,cpHistory=[1];
   /* BĐS bán (theo lịch hoặc khẩn cấp) thì gỡ khỏi dự báo CHỈ những khoản chi duy tu của CHÍNH BĐS đó
      vốn đã nằm trong dự báo ban đầu và bị hủy bởi việc bán: plotExpenseAt đã lọc sẵn chi SAU tháng bán
      dự kiến (chưa từng cộng vào forecast) nên chỉ gỡ các khoản giữa tháng bán thực tế và tháng bán
@@ -198,14 +220,22 @@ function runSim(withBhxh,opt){
     pensioners.push(pensionStartOf(state.pensionSimple));
     (state.extraPeople||[]).forEach(function(p0){ pensioners.push(pensionStartOf(p0.pension)); });
   }
-  function landValue(){return plots.reduce(function(v,p){return v+(p.sold||curMi<p.own?0:p.baseNom*p.idx);},0);}
-  function total(){return a.mmf+savings.value()+tp.value()+a.cp+chi*goldBid(ask)+landValue();}
+  function landValue(){return plots.reduce(function(v,p){return v+(ownsPlot(p,curMi)?p.baseNom*p.idx:0);},0);}
+  function total(){return a.mmf+savings.value()+purchaseSavings('value')+tp.value()+a.cp+chi*goldBid(ask)+landValue();}
   function values(){return {mmf:a.mmf,tk:savings.value(),tp:tp.value(),cp:a.cp,gold:chi*goldBid(ask)};}
   function incomeAt(m){
     var found=null;state.incomePeriods.forEach(function(p){var end=p.toY===null?summary.retireIdx:p.toY*12+11;if(m>=p.fromY*12&&m<=end)found=p;}); /* pha mở chạy đến HẾT tháng đủ tuổi nghỉ hưu */
     return found;
   }
   initial=total();var initialDebt=debtBalance(debts);
+  // Opening deposits start a fresh term, so they can be split without a penalty.
+  purchases.forEach(function(p){
+    var term=p.own+1;
+    if(term>12||p.own>=count)return;
+    var lot=propertyDeposit(p,term);
+    lot.principal=savings.withdraw(lot.principal).got;
+    if(lot.principal>1e-7)p.purchaseBook.lots.push(lot);
+  });
   planSavings(savings,savingsDeficits(forecast,0,plots),a.mmf);
   var lastTrade={};
   for(var mi=0;mi<count;mi++){
@@ -217,15 +247,21 @@ function runSim(withBhxh,opt){
     a.mmf*=mmfGrowth;mmfLots.forEach(function(lot){lot.amount*=mmfGrowth;});
     tp.tick();
     savings.tick();a.cp*=1+series.cp[mi];cpIdx*=1+series.cp[mi];ask*=1+series.gold[mi];
+    purchases.forEach(function(p){
+      p.purchaseBook.tick();
+      if(p.own!==mi)return;
+      var matured=p.purchaseBook.withdraw(p.purchaseBook.principal()).got;
+      a.mmf+=matured;addMmfLot('tk',matured,'purchase',mi);
+    });
     plots.forEach(function(p){if(mi>=p.own&&!(mi===p.own&&boughtPlots[p.id]))p.idx*=1+series.land[mi];});
     cpPeak=Math.max(cpPeak,cpIdx);goldPeak=Math.max(goldPeak,ask);
     cpHistory.push(cpIdx);
     var stage=investmentStageAt(plan,m),trades=[],strategy=null;
-    var marketPnL=total()-before,phase=incomeAt(m),loanDraw=debtDraw(debts,mi),debtPayoff=0,debtSaleInterest=0;
+    var marketPnL=total()-before,phase=incomeAt(m),loanDraw=debtDraw(debts,mi,boughtPlots),debtPayoff=0,debtSaleInterest=0;
     /* Đợt 11 — bỏ chế độ "theo lạm phát" của giai đoạn thu nhập: tăng trưởng luôn theo % đã nhập
        (bản lưu cũ có followInfl được migrateState quy về growth = lạm phát lúc migrate). */
     var salary=salaryAt(m,summary);
-    var rent=0;plots.forEach(function(p){if(p.rent&&!p.sold&&!(p.saleYear!=null&&m>p.saleYear*12+11)&&!(mi===p.own&&boughtPlots[p.id]))rent+=plotRentAt(p,mi);}); /* mua cuối tháng: thuê từ tháng sau */
+    var rent=0;plots.forEach(function(p){if(p.rent&&ownsPlot(p,mi)&&!(p.saleYear!=null&&m>p.saleYear*12+11))rent+=plotRentAt(p,mi);});
     var pension=0;
     if(withBhxh){
       if(state.pensionMode==='simple')pensioners.forEach(function(pp){pension+=pensionMonthly(pp.amount,pp.start,pp.growth,state.infl,NOW,m);});
@@ -234,12 +270,13 @@ function runSim(withBhxh,opt){
     var expense=expensesAtY(elapsed),eventOut=0,eventIn=0;
     /* Chi duy tu tính trên bản chạy: BĐS đã bán (theo lịch hoặc khẩn cấp) không còn phát sinh;
        chi trùng tháng bán vẫn tính vì bán diễn ra cuối tháng. */
-    var plotExp=0;plots.forEach(function(p){if(p.sold||mi<p.own)return;(p.expenses||[]).forEach(function(x){if(x.y*12+11===m)plotExp+=(x.amount||0)*Math.pow(1+state.infl/100,(m-NOW)/12);});});
-    var purchase=debtPurchaseAt(mi);eventOut+=plotExp+purchase; /* BĐS mua bằng vay: ghi đủ giá mua khi nhận */
+    var plotExp=0;plots.forEach(function(p){if(!ownsPlot(p,mi))return;(p.expenses||[]).forEach(function(x){if(x.y*12+11===m)plotExp+=(x.amount||0)*Math.pow(1+state.infl/100,(m-NOW)/12);});});
+    var purchase=0,purchaseShort=0,failedPurchases=[],earlySales=0;
+    eventOut+=plotExp;
     var ordinary=salary+rent+pension+loanDraw,sales=0,salesPnL=0,goldCost=0,tkLost=0,tpFee=0,cpFee=0,drawn={},refillBySrc={},mmfSpentBySrc={};
     // All rental income is earned through this month's end; a sale stops next month's rent.
     plots.forEach(function(p){
-      if(!p.sold&&mi>=p.own&&p.saleYear!==null&&p.saleYear!==undefined&&m===p.saleYear*12+11){
+      if(ownsPlot(p,mi)&&p.saleYear!==null&&p.saleYear!==undefined&&m===p.saleYear*12+11){
         var marked=p.baseNom*p.idx,proceeds=p.salePrice===null||p.salePrice===undefined?marked:p.salePrice*Math.pow(1+state.infl/100,(m-NOW)/12);
         var settlement=debtSettlePlot(debts,p.id,proceeds,mi);debtPayoff+=settlement.paid;debtSaleInterest+=settlement.interest;
         sales+=proceeds;salesPnL+=proceeds-marked;p.sold=true;ordinary+=proceeds-settlement.paid;
@@ -343,56 +380,105 @@ function runSim(withBhxh,opt){
       });
       expenseOrder.forEach(function(k){if(need>1e-7)fundFrom(k,need);});
     }
-    // In the risk test, use known cash flows and today's redemption values only.
-    // Undefined preserves the main simulation's sell-on-shortage rule.
-    function shortWithinSixMonths(){
-      if(need>1e-6)return true;
+    // Committed living costs take precedence over money earmarked for a purchase.
+    purchases.slice().reverse().forEach(function(p){
+      if(need<=1e-7)return;
+      var draw=p.purchaseBook.withdraw(need);
+      need-=draw.got;tkLost+=draw.lost;record('tk',draw.got);
+      if(draw.got>1e-7)trades.push({side:'sell',asset:'tk',amount:draw.got,reason:'Bù phần chi còn thiếu',cost:draw.lost});
+    });
+    // Dùng dòng tiền đã biết và giá thanh lý hiện tại cho cả hai chế độ.
+    var buying=purchases.filter(function(p){return p.own===mi;});
+    var equityDue=buying.reduce(function(sum,p){return sum+equityNeeded(p);},0);
+    function purchaseCash(){
       var cash=ordinary+a.mmf+savings.principal()+a.cp*(1-(state.rates.cpSellFee||0)/100)+chi*goldBid(ask);
       tp.lots.forEach(function(l){cash+=l.principal*(l.age>=tp.minAge?1:1-tp.earlyFee);});
-      for(var j=mi+1;j<count&&j<=mi+6;j++){
+      return cash;
+    }
+    function shortWithinTwelveMonths(){
+      if(need>1e-6)return true;
+      var cash=purchaseCash()-equityDue+purchaseSavings('principal');
+      var book=debts.map(function(b){return {cfg:b.cfg,balance:b.balance,accruedMi:b.accruedMi};});
+      var today=debtDues(book,mi);
+      debtApplyDues(today,today.reduce(function(sum,x){return sum+x.due;},0));
+      buying.forEach(function(p){if(p.purchaseLoan)book[debts.indexOf(p.purchaseLoan)].balance=p.purchaseLoan.cfg.amount;});
+      for(var j=mi+1;j<count&&j<=mi+12;j++){
         var f=forecast[j];
-        cash+=f.salary+f.pension+f.eventIn+f.loanDraw-f.expense-f.eventOut-f.debtPayment;
+        cash+=f.salary+f.pension+f.eventIn+debtDraw(book,j)-f.expense-f.eventOut;
         plots.forEach(function(q){
-          if(q.sold||j<q.own)return;
+          if(q.sold||q.cancelled||j<q.own)return;
           var sale=q.saleYear==null?Infinity:q.saleYear*12+11;
           if(f.m<=sale&&!(j===q.own&&boughtPlots[q.id]))cash+=plotRentAt(q,j);
           if(f.m===sale){
-            var debt=debts.reduce(function(v,b){return v+(b.cfg.plotId===q.id?b.balance:0);},0);
             var price=q.salePrice==null?q.baseNom*q.idx:q.salePrice*Math.pow(1+state.infl/100,j/12);
-            cash+=Math.max(0,price-debt);
+            cash+=price-debtSettlePlot(book,q.id,price,j).paid;
           }
         });
+        var projectedDues=debtDues(book,j);
+        var payment=projectedDues.reduce(function(sum,x){return sum+x.due;},0);
+        cash-=payment;debtApplyDues(projectedDues,payment);
         if(cash< -1e-6)return true;
       }
       return false;
     }
-    if(opt.riskSale!==false&&(need>1e-7||opt.riskSale)){
-      plots.filter(function(p){return !p.sold&&p.sellable&&mi>=p.own&&p.baseNom>0;}).sort(function(a,b){return a.baseNom*a.idx-b.baseNom*b.idx;}).forEach(function(p){
-        if(need<=1e-7&&(!opt.riskSale||!shortWithinSixMonths()))return;
+    if(plots.length){
+      plots.filter(function(p){return p.sellable&&ownsPlot(p,mi)&&p.baseNom>0;}).sort(function(a,b){return a.baseNom*a.idx-b.baseNom*b.idx;}).forEach(function(p){
+        if(need<=1e-7&&(!equityDue||purchaseCash()+1e-6>=equityDue)&&!shortWithinTwelveMonths())return;
         var proceeds=p.baseNom*p.idx,settlement=debtSettlePlot(debts,p.id,proceeds,mi),netSale=proceeds-settlement.paid;
         var nextDues=debtDues(debts,mi),nextDue=nextDues.reduce(function(s,x){return s+x.due;},0),relief=debtDue-nextDue;
         dues=nextDues;debtDue=nextDue;required-=relief;
         if(firstEmergencySale<0)firstEmergencySale=m;
         var available=netSale+relief,used=Math.min(available,need);
-        debtPayoff+=settlement.paid;debtSaleInterest+=settlement.interest;p.sold=true;sales+=proceeds;need-=used;ordinary+=available-used;record('land',Math.min(netSale,used));
+        debtPayoff+=settlement.paid;debtSaleInterest+=settlement.interest;p.sold=true;sales+=proceeds;earlySales+=proceeds;need-=used;ordinary+=available-used;record('land',Math.min(netSale,used));
         stripPlotForecast(p,mi);
-        if(opt.riskSale&&settlement.paid>0)debtFuturePayments(debts,mi,count).forEach(function(payment,k){forecast[mi+k].debtPayment=payment;});
       });
     }
-    var shortage=need>1e-6?need:0;
+    // Test the whole transaction before spending or recognizing the linked loan.
+    var remainingCash=buying.length?purchaseCash():0;
+    buying.forEach(function(p){
+      var borrowed=p.purchaseLoan?p.purchaseLoan.cfg.amount:0;
+      var order=['tk','tp'].concat(risky);
+      var missing=Math.max(0,equityNeeded(p)-remainingCash);
+      remainingCash=Math.max(0,remainingCash-equityNeeded(p));
+      if(missing>1e-6||need>1e-6){
+        p.cancelled=true;
+        if(p.purchaseLoan)debts=debts.filter(function(b){return b!==p.purchaseLoan;});
+        stripPlotForecast(p,mi);
+        purchaseShort+=missing;
+        failedPurchases.push({label:p.label,missing:missing});
+        return;
+      }
+      p.acquired=true;
+      if(p.purchaseLoan)p.purchaseLoan.balance=borrowed;
+      loanDraw+=borrowed;external+=borrowed;ordinary+=borrowed;
+      var used=Math.min(ordinary,p.baseNom);
+      ordinary-=used;
+      var outstanding=p.baseNom-used;
+      order.forEach(function(k){
+        var gap=outstanding-a.mmf;
+        if(gap>1e-7)sellToCash(k,gap,'Mua BĐS');
+      });
+      var cashUsed=Math.min(a.mmf,outstanding);
+      a.mmf-=cashUsed;record('mmf',cashUsed);
+      var cashSources=takeMmfLots(cashUsed,false);
+      Object.keys(cashSources).forEach(function(src){mmfSpentBySrc[src]=(mmfSpentBySrc[src]||0)+cashSources[src];});
+      purchase+=p.baseNom;marketPnL+=p.baseNom;eventOut+=p.baseNom;required+=p.baseNom;
+    });
+    var unpaidBills=need>1e-6?need:0,shortage=unpaidBills+purchaseShort;
     var priceFactor=Math.pow(1+state.infl/100,(mi+1)/12);
-    realRequired+=required/priceFactor;
+    var debtStep=debtApplyDues(dues,Math.min(debtDue,required-purchase-unpaidBills));
+    var newShort=Math.max(0,shortage-debtStep.repeated);
+    realRequired+=(required+purchaseShort-debtStep.repeated)/priceFactor;
     streak=shortage?streak+1:0;
-    if(shortage){
+    if(shortage||failedPurchases.length){
+      if(opt.capitalForecast)return {firstShort:m};
       shortMonths++;
       longestShort=Math.max(longestShort,streak);
-      shortfall+=shortage;
-      realShortfall+=shortage/priceFactor;
+      shortfall+=newShort;
+      realShortfall+=newShort/priceFactor;
       if(firstShort<0)firstShort=m;
     }
-    // A separate reserve pays the exact missing amount. Do not compound arrears in that replay.
-    var debtStep=debtApplyDues(dues,opt.coverGaps?debtDue:Math.min(debtDue,required-shortage));
-    if(debtPayoff>0||debtStep.paid<debtDue-1e-7){
+    if(debtPayoff>0||debtStep.paid<debtDue-1e-7||failedPurchases.length){
       forecast[mi].debtPayment=debtDue;
       debtFuturePayments(debts,mi+1,count).forEach(function(payment,j){forecast[mi+1+j].debtPayment=payment;});
     }
@@ -406,7 +492,25 @@ function runSim(withBhxh,opt){
     topup=Math.min(totalIn,Math.max(0,reserve-cashBefore));
     bought.mmf=totalIn-topup;
     var priorSales=trades.length;
-    var futureBills=forecast.slice(mi+1,mi+13).reduce(function(s,r){return s+Math.max(0,r.eventOut-r.eventIn);},0);
+    var futureBills=forecast.slice(mi+1,mi+13).reduce(function(s,r){return s+Math.max(0,r.eventOut-r.propertyPurchase-r.eventIn);},0);
+    var setAside=0,cashFloor=reserve+futureBills;
+    purchases.forEach(function(p){
+      var term=p.own-mi;
+      if(term<=0||term>12||p.own>=count)return;
+      var lot=propertyDeposit(p,term),target=lot.principal;
+      if(target<=1e-7)return;
+      ['tk','tp'].concat(risky).forEach(function(k){
+        var gap=cashFloor+target-a.mmf;
+        if(gap<=1e-7)return;
+        var held=values()[k];
+        if(k==='tk')held=savings.lots.reduce(function(sum,l){return sum+(l.age===0?l.principal:0);},0);
+        sellToCash(k,Math.min(gap,saleQuote(k,held).cash),'Chuẩn bị vốn mua BĐS');
+      });
+      var deposit=Math.min(target,Math.max(0,a.mmf-cashFloor));
+      if(deposit<=1e-7)return;
+      lot.principal=deposit;p.purchaseBook.lots.push(lot);
+      a.mmf-=deposit;takeMmfLots(deposit,true);setAside+=deposit;
+    });
     var maturities=savings.lots.filter(function(l){return l.age>0&&l.age<l.term;}).map(function(l){return l.term-l.age;})
       .concat(tp.lots.filter(function(l){return l.age<tp.minAge;}).map(function(l){return tp.minAge-l.age;}));
     var waitMaturity=maturities.length?Math.min.apply(null,maturities):0;
@@ -438,6 +542,7 @@ function runSim(withBhxh,opt){
         if(used>1e-7)trades.push({side:'buy',asset:k,amount:used,reason:reason,cost:cost});
       }});
     if(state.lifePlan){var currentRow=lifeRows(state.lifePlan).filter(function(r){return r.from<=m;}).pop();if(currentRow)strategy.label=currentRow.label;}
+    if(setAside>1e-7)strategy.purchaseSavings=setAside;
     strategy.netCashflow=external-required;strategy.trades=trades;
     trades.forEach(function(t){lastTrade[t.asset]={side:t.side,month:m};});
     bought.mmf=Math.min(Math.max(0,totalIn-topup),Math.max(0,a.mmf-reserve));
@@ -454,25 +559,35 @@ function runSim(withBhxh,opt){
     var lotBalance=mmfLots.reduce(function(s,lot){return s+lot.amount;},0);
     if(Math.abs(lotBalance-a.mmf)>Math.max(.01,a.mmf*1e-10))throw new Error('Đối chiếu số dư MMF không khớp tại '+ymToStr(m)+'.');
     planSavings(savings,savingsDeficits(forecast,mi+1,plots),a.mmf);
-    var ending=total(),expected=before+marketPnL+salesPnL+external-(required-shortage)-debtPayoff-goldCost-tkLost-tpFee-cpFee;
+    var ending=total(),expected=before+marketPnL+salesPnL+external-(required-unpaidBills)-debtPayoff-goldCost-tkLost-tpFee-cpFee;
     var ledgerError=ending-expected;
     if(!isFinite(ending)||!isFinite(expected)||Math.abs(ledgerError)>Math.max(.01,Math.abs(ending)*1e-10))throw new Error('Đối chiếu NAV không khớp tại '+ymToStr(m)+'.');
     var remainingDebt=debtBalance(debts);
+    if(opt.capitalForecast){
+      // Keep the same final 20% used by the full report. Skip display and ledger snapshots.
+      if(mi>=trendFrom)opt.trace.push({net:(ending-remainingDebt)/priceFactor});
+      continue;
+    }
     /* Thanh khoản = giá trị rút RÒNG: TK chỉ đếm gốc (lãi chưa kỳ hạn rút là mất), TP trừ phí rút
        sớm các lô còn trẻ, CP trừ phí bán; NAV (total) giữ giá trị gộp riêng — phí không bị trừ hai lần. */
     var tpNet=tp.lots.reduce(function(s,l){return s+l.principal*(l.age>=tp.minAge?1:1-tp.earlyFee);},0);
     var cpNet=a.cp*(1-(state.rates.cpSellFee||0)/100);
-    var snap={mi:mi,year:year,month:m%12+1,age:year-state.birthYear,mmf:a.mmf,tk:savings.value(),tkPrincipal:savings.principal(),tkAccrued:savings.value()-savings.principal(),tp:tp.value(),cp:a.cp,gold:chi*goldBid(ask),chi:chi,goldAsk:ask,goldBid:goldBid(ask),land:landValue(),area:plots.reduce(function(v,p){return v+(p.sold||mi<p.own?0:p.area);},0),total:ending,debt:remainingDebt,netWorth:ending-remainingDebt,liquid:a.mmf+savings.principal()+tpNet+cpNet+chi*goldBid(ask),real:ending/priceFactor,short:shortage,drawn:drawn,expense:expense,
+    var tkValue=savings.value()+purchaseSavings('value'),tkPrincipal=savings.principal()+purchaseSavings('principal');
+    var snap={mi:mi,year:year,month:m%12+1,age:year-state.birthYear,mmf:a.mmf,tk:tkValue,tkPrincipal:tkPrincipal,tkAccrued:tkValue-tkPrincipal,tp:tp.value(),cp:a.cp,gold:chi*goldBid(ask),chi:chi,goldAsk:ask,goldBid:goldBid(ask),land:landValue(),area:plots.reduce(function(v,p){return v+(ownsPlot(p,mi)?p.area:0);},0),total:ending,debt:remainingDebt,netWorth:ending-remainingDebt,liquid:a.mmf+tkPrincipal+tpNet+cpNet+chi*goldBid(ask),real:ending/priceFactor,short:shortage,drawn:drawn,expense:expense,
       /* F15/U02 — phân tách dòng thu và lệnh đầu tư của tháng để dán nhãn nguồn chi và đối chiếu */
       salary:salary,rent:rent,pension:pension,eventIn:eventIn,eventOut:eventOut,plotExp:plotExp,propertyPurchase:purchase,loanDraw:loanDraw,debtDue:debtDue,debtPaid:debtStep.paid,debtInterest:debtStep.interest+debtSaleInterest,debtPrincipal:debtStep.principal,debtPayoff:debtPayoff,phaseFrom:state.lifePlan?(currentRow?Math.floor(currentRow.from/12):null):(phase?phase.fromY:null),
       topup:topup,bought:bought,goldLeft:goldLeft,refillBySrc:refillBySrc,mmfSpentBySrc:mmfSpentBySrc,effDrawn:eff,
-      ledger:{opening:before,marketPnL:marketPnL,salePnL:salesPnL,externalIn:external,propertyProceeds:sales,plannedOut:required,fundedOut:required-shortage,debtPayoff:debtPayoff,goldSpreadCost:goldCost,savingsForfeited:tkLost,tpFee:tpFee,cpFee:cpFee,closing:ending,error:ledgerError}};
+      ledger:{opening:before,marketPnL:marketPnL,salePnL:salesPnL,externalIn:external,propertyProceeds:sales,plannedOut:required+purchaseShort,fundedOut:required-unpaidBills,debtPayoff:debtPayoff,goldSpreadCost:goldCost,savingsForfeited:tkLost,tpFee:tpFee,cpFee:cpFee,closing:ending,error:ledgerError}};
+    if(debtStep.repeated>0)snap.carriedShort=debtStep.repeated;
+    if(failedPurchases.length)snap.failedPurchases=failedPurchases;
+    if(earlySales>0)snap.earlyPropertyProceeds=earlySales;
     snap.strategy=strategy; /* Đợt 14: chiến lược luôn chạy — mỗi tháng đều có nhãn giai đoạn */
     if(opt.trace)opt.trace.push({net:snap.netWorth/priceFactor,gap:shortage});
     if(!opt.compact)months.push(snap);
-    ya.end=snap;ya.real=snap.real;ya.months++;ya.inc+=salary+rent;ya.pen+=pension;ya.exp+=expense;ya.loanDraw+=loanDraw;ya.debtPaid+=debtStep.paid+debtPayoff;ya.debtInterest+=debtStep.interest+debtSaleInterest;ya.evIn+=eventIn;ya.evOut+=eventOut;ya.landSold+=sales;ya.short+=shortage;ya.tkLost+=tkLost;
+    ya.end=snap;ya.real=snap.real;ya.months++;ya.inc+=salary+rent;ya.pen+=pension;ya.exp+=expense;ya.loanDraw+=loanDraw;ya.debtPaid+=debtStep.paid+debtPayoff;ya.debtInterest+=debtStep.interest+debtSaleInterest;ya.evIn+=eventIn;ya.evOut+=eventOut;ya.landSold+=sales;ya.short+=newShort;ya.tkLost+=tkLost;
     pensionGot+=pension;evIn+=eventIn;evOut+=eventOut;landSold+=sales;
   }
+  if(opt.capitalForecast)return {firstShort:firstShort};
   /* F15/R10 — nhãn "nguồn chi" theo dòng tiền thật: tháng không rút tài sản thì nguồn chính là
      DÒNG THU LỚN NHẤT trong tháng đó (hưu/lương+thuê/bán BĐS/thu sự kiện), không ưu tiên theo sự hiện diện.
      Đợt 36: tính trên effDrawn — rút MMF đã được gán về tài sản bán nạp MMF (nguồn gián tiếp). */
@@ -495,7 +610,7 @@ function runSim(withBhxh,opt){
    khi đáo hạn, rút trước hạn mất lãi kỳ này của phần rút.
    Mỗi tháng cộng dòng tiền đời sống LẤY TỪ LẦN CHẠY engine (snap): lương +
    hưu + thu sự kiện − chi thường xuyên − chi sự kiện. Không còn BĐS nên KHÔNG có tiền thuê, không
-   có các đợt bán BĐS (kể cả bán có lịch) và KHÔNG có chi duy tu BĐS hay tiền mua BĐS bằng vay —
+   có các đợt bán BĐS (kể cả bán có lịch) và KHÔNG có chi duy tu BĐS hay tiền mua BĐS —
    hai khoản gắn BĐS được gỡ khỏi chi sự kiện của snap. Thiếu chi rút hết tài khoản vẫn thiếu →
    NAV chạm 0 và ghi thiếu chi (không tạo NAV âm — cùng quy tắc với engine). Lãi sinh TRƯỚC, dòng
    tiền vào CUỐI tháng — đúng nhịp tài sản/dòng tiền của runSim. THUẦN: chỉ đọc sim + state, trả
@@ -504,17 +619,36 @@ function runSim(withBhxh,opt){
 function savingsOnlyNav(sim){
   var ms=(sim&&sim.months)||[],savings=new SavingsBook(sim?sim.initial:0,state.rates.tk,12);
   var nav=[],shortfall=0,firstShort=-1;
-  var forecast=ms.map(function(m){return {salary:m.salary||0,pension:m.pension||0,eventIn:m.eventIn||0,expense:m.expense||0,
+  // Giữ nợ hiện tại, bỏ khoản vay mua BĐS mới cùng giao dịch mua.
+  // Lịch tất toán của danh mục chính không áp dụng cho phương án này.
+  var book=debtBook().filter(function(b){return b.cfg.startMonth==null||!b.cfg.plotId;});
+  var payments=debtFuturePayments(book,0,ms.length);
+  var forecast=ms.map(function(m,i){return {debtPayment:payments[i],loanDraw:0,salary:m.salary||0,pension:m.pension||0,eventIn:m.eventIn||0,expense:m.expense||0,
     eventOut:Math.max(0,(m.eventOut||0)-(m.plotExp||0)-(m.propertyPurchase||0))};});
+  book.forEach(function(b){
+    var i=debtStartMi(b.cfg);
+    if(b.cfg.startMonth!=null&&forecast[i])forecast[i].loanDraw+=b.cfg.amount;
+  });
   planSavings(savings,savingsDeficits(forecast,0,[]),0);
   ms.forEach(function(m,i){
     savings.tick();
-    var flow=(m.salary||0)+(m.pension||0)+(m.eventIn||0)-(m.expense||0)-forecast[i].eventOut;
+    var draw=debtDraw(book,i),dues=debtDues(book,i);
+    var due=dues.reduce(function(sum,x){return sum+x.due;},0);
+    var r=forecast[i],income=r.salary+r.pension+r.eventIn+draw;
+    var flow=income-r.expense-r.eventOut-due,available=income,lack=0;
     if(flow<0){
-      var need=-flow,withdrawal=savings.withdraw(need);
-      var lack=need-withdrawal.got;
-      if(lack>1e-6){shortfall+=lack;if(firstShort<0)firstShort=NOW+(m.mi||0);}
+      var withdrawal=savings.withdraw(-flow);
+      available+=withdrawal.got;
+      lack=-flow-withdrawal.got;
     }else savings.deposit(flow);
+    var step=debtApplyDues(dues,available);
+    if(lack>1e-6){
+      shortfall+=Math.max(0,lack-step.repeated);
+      if(firstShort<0)firstShort=NOW+i;
+    }
+    if(step.paid<due-1e-7){
+      debtFuturePayments(book,i+1,ms.length).forEach(function(v,j){forecast[i+1+j].debtPayment=v;});
+    }
     planSavings(savings,savingsDeficits(forecast,i+1,[]),0);
     nav.push(savings.value());
   });
@@ -574,23 +708,33 @@ function validateState(plan){
     if(ms.y>=state.simYears)add('warn','t4','Chi phí cố định năm '+ms.y+' nằm ngoài kỳ, được giữ cho kỳ dài hơn.');
   });
   state.events.forEach(function(e){number(e.y,'Năm thứ của sự kiện','t4',0,100,true);number(e.amount,'Số tiền sự kiện','t4',0,1e16,false);if(e.kind!=='thu'&&e.kind!=='chi')add('error','t4','Loại sự kiện không hợp lệ.');if(e.y>=state.simYears)add('warn','t4','Sự kiện '+e.label+' nằm ngoài kỳ, chưa thực hiện.');});
+  function propertyYear(v,label,min){
+    if(Number.isInteger(v)&&v>=0&&v<1000)add('error','t2',label+' cần năm có 4 chữ số, ví dụ 2030, không nhập số năm.');
+    else number(v,label,'t2',min,2200,true);
+  }
   var ids={};state.landPlots.forEach(function(p){
     number(p.area,'Diện tích BĐS','t2',0,1e10,false);number(plotValue(p),'Giá trị BĐS','t2',0,1e17,false);
     if(!p.id||ids[p.id])add('error','t2','Mỗi BĐS cần một mã riêng.');ids[p.id]=true;
     var own=p.ownYear==null||p.ownYear===''?null:p.ownYear;
+    if(plotOwnIdx(p)>0){
+      var mode=plotAcquisition(p);
+      if(['cash','loan','gift'].indexOf(mode)<0)add('error','t2',(p.label||'BĐS')+': hãy chọn hình thức sở hữu.');
+      if(mode==='loan'&&!(state.debts||[]).some(function(d){return d.plotId===p.id&&d.startMonth!=null;}))
+        add('error','t2',(p.label||'BĐS')+': hãy liên kết một khoản vay mới trong mục Nợ và khoản vay.');
+    }
     if(own!==null){
-      number(own,'Năm sở hữu BĐS','t2',1900,2200,true);
+      propertyYear(own,'Năm sở hữu BĐS',1900);
       if(own*12>end)add('warn','t2','BĐS '+p.label+': năm sở hữu nằm sau kỳ mô phỏng — BĐS chưa bao giờ có mặt trong kết quả.');
       if(p.saleYear!==null&&p.saleYear!==undefined&&p.saleYear<own)add('error','t2','BĐS '+p.label+': năm bán trước năm sở hữu.');
     }
-    if(p.saleYear!==null&&p.saleYear!==undefined){number(p.saleYear,'Năm bán BĐS','t2',Math.floor(NOW/12),2200,true);if(p.saleYear*12+11>end)add('warn','t2','BĐS '+p.label+': năm bán ở sau kỳ mô phỏng.');}
+    if(p.saleYear!==null&&p.saleYear!==undefined){propertyYear(p.saleYear,'Năm bán BĐS',Math.floor(NOW/12));if(p.saleYear*12+11>end)add('warn','t2','BĐS '+p.label+': năm bán ở sau kỳ mô phỏng.');}
     if(p.salePrice!==null&&p.salePrice!==undefined)number(p.salePrice,'Giá bán BĐS','t2',0,1e17,false);
     if(p.rent){
       number(p.rentGrowth||0,'Tăng tiền thuê','t2',-99,100,false);number(p.rentVnd||0,'Tiền thuê BĐS','t2',0,1e15,false);
-      if(p.rentFromYear!=null&&p.rentFromYear!=='')number(p.rentFromYear,'Thuê từ năm','t2',1900,2200,true);
+      if(p.rentFromYear!=null&&p.rentFromYear!=='')propertyYear(p.rentFromYear,'Thuê từ năm',1900);
     }
     (p.expenses||[]).forEach(function(x){
-      number(x.y,'Năm chi phí BĐS','t2',1900,2200,true);number(x.amount,'Số tiền chi phí BĐS','t2',0,1e17,false);
+      propertyYear(x.y,'Năm chi phí BĐS',1900);number(x.amount,'Số tiền chi phí BĐS','t2',0,1e17,false);
       if(own!==null&&x.y<own)add('error','t2','BĐS '+p.label+': chi phí năm '+x.y+' trước năm sở hữu.');
       if(x.y*12+11>end)add('warn','t2','BĐS '+p.label+': chi phí năm '+x.y+' nằm sau kỳ mô phỏng, chưa thực hiện.');
     });
@@ -599,6 +743,7 @@ function validateState(plan){
      BĐS mua tương lai chỉ hỗ trợ giải ngân đúng tháng bắt đầu sở hữu (tháng 1). */
   var debtIds={},linkedPlots={};
   (state.debts||[]).forEach(function(d,i){
+    if(debtPaused(d))return;
     var label=d.label||('Khoản vay '+(i+1));
     if(!d.id||debtIds[d.id])add('error','t2',label+': mã khoản vay thiếu hoặc trùng.');debtIds[d.id]=true;
     if(['fixed','fixed-floating'].indexOf(d.rateMode)<0)add('error','t2',label+': cách tính lãi không hợp lệ.');
@@ -624,6 +769,8 @@ function validateState(plan){
         if(linkedPlots[d.plotId])add('error','t2','BĐS '+linked.label+' đang gắn nhiều khoản vay — chỉ chọn một khoản.');
         linkedPlots[d.plotId]=true;
         var ownMi=plotOwnIdx(linked);
+        if(ownMi>0&&d.startMonth!=null&&plotAcquisition(linked)!=='loan')
+          add('error','t2','BĐS '+linked.label+': chọn “Mua có vay” hoặc bỏ liên kết khoản vay.');
         if(d.startMonth==null&&ownMi>0)add('error','t2',label+': dư nợ hiện tại không thể gắn BĐS chưa sở hữu.');
         if(d.startMonth!=null&&d.startMonth-NOW!==ownMi)add('error','t2',label+': tháng giải ngân phải trùng tháng bắt đầu sở hữu BĐS ('+ymToStr(NOW+ownMi)+').');
         if(d.startMonth!=null&&ownMi===0)add('error','t2',label+': vay mới không thể ghi mua BĐS đã sở hữu từ đầu kỳ.');

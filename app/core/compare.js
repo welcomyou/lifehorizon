@@ -43,12 +43,11 @@ function compareRecs(person, inflPct){
     if(f0 > rawEnd){ if(p._f < first) first = p._f; return; }
     covered = Math.max(covered, rawEnd);
     var cntEnd = Math.min(rawEnd, retIdx);
-    for(var m = f0; m <= cntEnd; m++) recs.push({ m:m, isNN:p.type==='nn', isComp:p.type!=='tn', b:bhAt(p, m), p:p });
+    for(var m = f0; m <= cntEnd; m++) recs.push({ m:m, type:p.type, isNN:p.type==='nn', isComp:p.type!=='tn', b:bhAt(p, m), p:p });
     if(p._f < first) first = p._f;
   });
   recs.sort(function(a,b){ return a.m - b.m; });
-  var nnRecs = recs.filter(function(r){ return r.isNN; });
-  var nnUseRef = nnRecs.length && nnRecs[0].m < 2016*12;
+  var rules = nnRules(recs), nnUseRef = !!rules && rules.useRef;
   recs.forEach(function(r){
     r.adj = r.b * (r.isNN && nnUseRef ? refSalary(retStart)/refSalary(r.m)
                                       : adjCoef(Math.floor(r.m/12), enjoyY, inflPct));
@@ -84,7 +83,7 @@ function compareOptimize(cfg, person){
      tham gia làm bình quân rồi nhân TOÀN BỘ số tháng nn; phần còn lại dùng toàn bộ đã điều chỉnh. */
   var nnAll = common.filter(function(r){ return r.isNN; });
   var oth = common.filter(function(r){ return !r.isNN; });
-  var K = nnWindowMonths(base.first);
+  var K = nnAll.length ? nnWindowMonths(nnAll[0].m) : null;
   var nnWin = (K === null || nnAll.length <= K) ? nnAll : nnAll.slice(-K);
   var nnBase = nnWin.length ? (nnWin.reduce(function(s,r){ return s + r.adj; }, 0) / nnWin.length) * nnAll.length : 0;
   var othSum = oth.reduce(function(s,r){ return s + r.adj; }, 0);
@@ -292,7 +291,7 @@ function compareYearsScan(cfg, person){
      điều chỉnh được tính lại theo TỪNG lạm phát quét bên dưới. */
   var nnAll = common.filter(function(r){ return r.isNN; });
   var oth = common.filter(function(r){ return !r.isNN; });
-  var K = nnWindowMonths(first);
+  var K = nnAll.length ? nnWindowMonths(nnAll[0].m) : null;
   var nnWin = (K === null || nnAll.length <= K) ? nnAll : nnAll.slice(-K);
   var compMonths = 0; common.forEach(function(r){ if(r.isComp) compMonths++; });
   var floorOK = compMonths >= 240 && isFinite(first) && first < 2025*12 + 6;

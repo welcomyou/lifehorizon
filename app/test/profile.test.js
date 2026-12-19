@@ -169,7 +169,15 @@ test('profile: kết quả rủi ro của engine cũ bị đánh dấu cũ, bả
   c.prRiskRun = run14;
   c.prRenderRiskOut();
   assert.ok(elements.get('riskOut').innerHTML.includes('nên chạy lại'), 'kết quả v14 phải kèm cảnh báo chạy lại');
-  c.prRiskRun = Object.assign({}, run14, { strategyVersion:c.STRATEGY_ENGINE_VERSION, detail:{affected:0,declining:0,rising:0,steady:20,reserveMean:0,reserveMax:0} });
+  const run26 = Object.assign({}, run14, { strategyVersion:26, detail:{affected:0,declining:0,rising:0,steady:20,reserveMean:0,reserveMax:0} });
+  for(const strategyVersion of [26,27]){
+    c.prRiskRun = {...run26,strategyVersion};
+    assert.equal(c.prRiskRunUsable(),null);
+    c.prRenderRiskOut();
+    assert.match(elements.get('riskOut').innerHTML,/nên chạy lại/);
+    assert.doesNotMatch(elements.get('riskOut').innerHTML,/Tài sản tăng hoặc đi ngang/);
+  }
+  c.prRiskRun = Object.assign({}, run26, { strategyVersion:c.STRATEGY_ENGINE_VERSION });
   c.prRenderRiskOut();
   assert.ok(!elements.get('riskOut').innerHTML.includes('nên chạy lại'), 'kết quả phiên bản hiện hành không cảnh báo');
   const report=require('./harness').fresh(2).riskCheck(2,true,0);

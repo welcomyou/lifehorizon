@@ -6,7 +6,9 @@ function renderDebts(){
   list.forEach(function(d,i){
     var future=d.startMonth!=null,floating=d.rateMode==='fixed-floating';
     var opts='<option value="">Không gắn BĐS</option>';
-    state.landPlots.forEach(function(p){if(future?plotOwnIdx(p)===0:plotOwnIdx(p)>0)return;
+    state.landPlots.forEach(function(p){
+      // Chọn BĐS trước, suy ra thời điểm sau. Giữ liên kết cũ để người dùng có thể tháo.
+      if(d.plotId!==p.id&&(plotAcquisitionChoice(p)!=='loan'||list.some(function(other){return other!==d&&other.plotId===p.id;})))return;
       opts+='<option value="'+esc(p.id)+'"'+(d.plotId===p.id?' selected':'')+'>'+esc(p.label||'BĐS '+p.id)+'</option>';});
     var firstMi=future?debtStartMi(d)+1:0;
     var first=debtPayment(d.amount||0,debtRateAt(d,firstMi)||0,d.termMonths||1);
@@ -19,18 +21,20 @@ function renderDebts(){
       '<label>'+(future?'Thời hạn trả (tháng)':'Số tháng còn trả')+'<input class="num" inputmode="numeric" data-f="termMonths" data-i="'+i+'" value="'+vnNumStr(d.termMonths)+'"></label>'+
       '<label>Cách tính lãi<select data-f="rateMode" data-i="'+i+'"><option value="fixed"'+(!floating?' selected':'')+'>Cố định</option><option value="fixed-floating"'+(floating?' selected':'')+'>Cố định → Thả nổi</option></select></label>'+
       (!floating||d.introMonths>0?'<label>Lãi suất cố định (%/năm)<input class="num" inputmode="decimal" data-f="rate" data-i="'+i+'" value="'+vnNumStr(d.rate)+'"></label>':'')+
-      (floating?'<label>Số tháng lãi cố định ban đầu<input class="num" inputmode="numeric" data-f="introMonths" data-i="'+i+'" value="'+vnNumStr(d.introMonths)+'" title="0 = thả nổi ngay từ kỳ trả đầu"></label>':'')+
+      (floating?'<label>'+(future?'Số tháng lãi cố định ban đầu':'Số tháng lãi cố định còn lại')+'<input class="num" inputmode="numeric" data-f="introMonths" data-i="'+i+'" value="'+vnNumStr(d.introMonths)+'" title="0 = thả nổi ngay từ kỳ trả đầu"></label>':'')+
       (floating&&d.floatingSpread?'<label>Chênh lệch với Tab 6 (điểm %)<input class="num" inputmode="decimal" data-f="floatingSpread" data-i="'+i+'" value="'+vnNumStr(d.floatingSpread)+'"></label>':'')+
       '<label>Liên kết BĐS (nếu có)<select data-f="plotId" data-i="'+i+'">'+opts+'</select></label></div>'+
+      (debtPaused(d)?'<div class="hint">Tạm ngừng giải ngân và trả nợ vì BĐS đã có sẵn.</div></div>':
       '<div class="hint">Trả tháng đầu khoảng <b>'+fmtTr(first)+'</b> (gốc + lãi).'+
       (floating?' Lãi thả nổi theo các mốc ở Tab 6'+(d.floatingSpread?' (cộng chênh lệch riêng).':'.'):'')+
-      (d.plotId&&future?' Liên kết để ghi đủ tiền mua BĐS khi nhận và tất toán vay từ tiền bán.':d.plotId?' Nếu bán BĐS này, tiền bán sẽ trả dư nợ trước.':'')+'</div></div>';
+      (d.plotId&&future?' Liên kết để ghi đủ tiền mua BĐS khi nhận và tất toán vay từ tiền bán.':d.plotId?' Nếu bán BĐS này, tiền bán sẽ trả dư nợ trước.' :'')+'</div></div>');
   });
   refreshList('debtList',h||'<div class="hint">Chưa có khoản vay.</div>',function(box){
     box.querySelectorAll('input,select').forEach(function(el){
       var d=list[+el.dataset.i],f=el.dataset.f;
       el.onchange=function(){
         if(state.debts.indexOf(d)<0)return;
+        var oldPlot=state.landPlots.find(function(p){return p.id===d.plotId&&d.startMonth!=null;});
         if(f==='label')d[f]=el.value;
         else if(f==='timing'){
           d.startMonth=el.value==='future'?NOW+12:null;
@@ -46,15 +50,19 @@ function renderDebts(){
         else if(f==='plotId'){
           d.plotId=el.value||null;
           var p=state.landPlots.find(function(x){return x.id===d.plotId;});
-          if(p&&p.ownYear!=null&&p.ownYear*12>NOW)d.startMonth=p.ownYear*12;
+          if(p)d.startMonth=plotOwnIdx(p)>0?p.ownYear*12:null;
         }
+        if(oldPlot&&oldPlot.id!==d.plotId)oldPlot.acquisition='loan';
         scheduleRefresh();
       };
     });
     box.querySelectorAll('.del').forEach(function(b){
       var d=list[+b.dataset.i];bindDel(b,function(){
         blurActiveIn(box);
-        appDialog({title:'Xóa khoản vay?',html:'Xóa <b>'+esc(d.label||'khoản vay')+'</b> khỏi mô phỏng.'+(d.plotId&&d.startMonth!=null?' BĐS tương lai gắn với khoản vay sẽ trở lại cách tính “được cho/tặng”; hãy kiểm tra BĐS đó.':''),okText:'Xóa khoản vay',cancelText:'Giữ lại'}).then(function(ok){if(ok){var j=state.debts.indexOf(d);if(j>=0){state.debts.splice(j,1);refresh();}}});
+        appDialog({title:'Xóa khoản vay?',html:'Xóa <b>'+esc(d.label||'khoản vay')+'</b> khỏi mô phỏng.'+(d.plotId&&d.startMonth!=null?' Sau khi xóa, hãy đổi hình thức sở hữu BĐS hoặc liên kết khoản vay khác.':''),okText:'Xóa khoản vay',cancelText:'Giữ lại'}).then(function(ok){if(ok){var j=state.debts.indexOf(d);if(j>=0){
+          var linked=state.landPlots.find(function(p){return p.id===d.plotId&&d.startMonth!=null;});
+          if(linked)linked.acquisition='loan';
+          state.debts.splice(j,1);refresh();}}});
       });
     });
   });
@@ -65,7 +73,7 @@ function renderDebts(){
   renderDebtSchedule();
 }
 function renderDebtSchedule(){
-  var list=state.debts||[];$('debtScheduleCard').hidden=!list.length;
+  var list=activeDebts();$('debtScheduleCard').hidden=!list.length;
   var h='';
   list.forEach(function(d){
     if(!finiteNumber(d.amount)||!finiteNumber(d.termMonths)||d.termMonths<1||!finiteNumber(d.rate))return;
