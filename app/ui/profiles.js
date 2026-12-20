@@ -212,45 +212,25 @@ function prRenderBar(){
   sel.innerHTML = h;
   sel.disabled = !prService;
   if(prOpen && prList.some(function(e){ return e.file === prOpen.file; })){ sel.value = prOpen.file; }
-  /* Lưu/Lưu thành bản mới cần dịch vụ ghi file — bản web (Cloudflare Pages) không có nên khóa;
-     Quản lý vẫn mở được ở chế độ offline để Nhập/Xuất JSON (dialog có nhánh riêng). */
-  ['prSave','prSaveAs'].forEach(function(id){ var b=$(id); if(b)b.disabled = !prService; });
-  /* Đợt 101 — bản web: hai nút Lưu không làm được gì nên KHÔNG hiện (khóa mờ chỉ gây bối rối); thay bằng
-     đúng hai việc làm được trên web — tải bản đang mở về máy và nạp lại từ file. */
-  var onWeb = !prService || prService.browser === true;
-  ['prSave','prSaveAs'].forEach(function(id){ var b=$(id); if(b)b.hidden = !prService; });
-  var create = $('prNewWeb'); if(create) create.hidden = !(prService && prService.browser);
-  ['prExportBtn','prImportBtn'].forEach(function(id){ var b=$(id); if(b)b.hidden = !onWeb; });
-
-  /* Thanh nằm TRÊN NỀN XANH header (đợt 10): chỉ dùng màu sáng — .ps-saved/.ps-dirty/.ps-err */
-  var html = '';
-  if(!prService){
-    html = '<span class="ps-saved">Tự lưu trong trình duyệt.</span> Mở <b>Hồ sơ</b> để xuất file JSON sao lưu hoặc chuyển máy.' +
-      (prOfflineImported ? ' Đã nhập hồ sơ <b>'+esc(prOfflineImported)+'</b> từ file vào phiên làm việc.' : '');
-  } else {
-    if(prLastSaveError) html += '<span class="ps-err">⚠ Không lưu được: '+esc(prLastSaveError)+'</span> · ';
-    if(!prOpen && prService.browser){
-      html += '<button type="button" class="hbtn primary" id="prFirstSave">Lưu hồ sơ hiện tại</button>';
-    } else if(!prOpen){
-      html += prList.length
-        ? 'Chưa mở hồ sơ nào — đang dùng dữ liệu trong trình duyệt. Chọn ở danh sách, hoặc bấm <b>Lưu</b> để tạo hồ sơ.'
-        : 'Thư mục hồ sơ trống — tạo hồ sơ đầu tiên từ dữ liệu đang có. <button type="button" class="hbtn primary" id="prFirstSave">＋ Tạo hồ sơ đầu tiên</button>';
-      if(prOfflineImported) html += ' Đã nhập hồ sơ <b>'+esc(prOfflineImported)+'</b> từ file vào phiên làm việc.';
-    } else if(prDirty()){
-      /* Không kèm tên hồ sơ — tên đang hiển thị sẵn trong ô chọn phía trên (yêu cầu 04/10) */
-      html += '<b class="ps-dirty">● Có thay đổi chưa lưu</b>'+
-        ' <button type="button" class="hbtn" id="prDiscard" title="Bỏ toàn bộ thay đổi từ lần lưu cuối — quay về đúng bản trong file hồ sơ">↺ Bỏ thay đổi</button>';
-    } else if(Date.now() < prSavedFlashUntil){
-      html += prService.browser ? '<b class="ps-saved">✓ Đã lưu trong trình duyệt</b>' : '<b class="ps-saved">✓ Đã lưu vào file</b>';
-    }
+  var save = $('prSave'), discard = $('prDiscard');
+  var dirty = !!prOpen && prDirty();
+  if(save){
+    save.hidden = !prService;
+    save.disabled = !prService || (!!prOpen && !dirty);
   }
+  if(discard) discard.disabled = !dirty;
+  var html = !prService ? 'Tự lưu trong trình duyệt' :
+    !prOpen ? 'Chưa lưu thành hồ sơ' :
+    dirty ? '<b class="ps-dirty">● Có thay đổi chưa lưu</b>' : '<b class="ps-saved">✓ Đã lưu</b>';
+  if(prLastSaveError) html = '<span class="ps-err">'+esc(prLastSaveError)+'</span>';
+  var manager = $('profileManager');
+  if(manager && manager.classList && manager.classList.contains('show')) prRenderManage();
   if(prDraftBanner){
     html += '<div>🕒 Có bản nháp tự lưu lúc '+prTime(prDraftBanner.savedAt)+' mới hơn file — '+
       '<button type="button" class="hbtn primary" id="prDraftRestore">Phục hồi bản nháp</button> '+
       '<button type="button" class="hbtn" id="prDraftDrop">Gỡ bản nháp</button></div>';
   }
   st.innerHTML = html;
-  var fb = $('prFirstSave'); if(fb) fb.onclick = function(){ prDialogSaveAs(); };
   var dc = $('prDiscard'); if(dc) dc.onclick = function(){ prDiscardChanges(); };
   var rd = $('prDraftRestore'); if(rd) rd.onclick = function(){ prRestoreDraft(); };
   /* Đợt 101 — gỡ bản nháp là vứt phần việc dở chỉ còn trong nháp → hỏi lại trước khi gỡ */
@@ -383,8 +363,8 @@ function prDialogSaveAs(){
       appDialog({title:'Bản web không ghi file hồ sơ', html:'Dữ liệu đang <b>tự lưu trong trình duyệt</b> — không cần thao tác gì thêm. Muốn tạo bản lưu riêng (sao lưu, chuyển máy), bấm <b>Quản lý → Xuất JSON</b> để tải file về máy; nạp lại bằng <b>Nhập JSON</b>.', okText:'Đã hiểu'});
       resolve(false); return;
     }
-    var defName = (prOpen && prOpen.name) || (state.mainName && String(state.mainName).trim()) || 'Hồ sơ của tôi';
-    appDialog({title:'Lưu thành hồ sơ mới', html:
+    var defName = (prOpen && ('Bản sao · '+prOpen.name).slice(0,60)) || (state.mainName && String(state.mainName).trim()) || 'Hồ sơ của tôi';
+    appDialog({title:prOpen ? 'Lưu bản sao' : 'Lưu hồ sơ', html:
       '<label for="prAsName">Tên hồ sơ</label><input id="prAsName" maxlength="60" value="'+esc(defName)+'">'+
       '<label for="prAsDesc" style="margin-top:8px">Ghi chú (tùy chọn)</label><textarea id="prAsDesc" rows="2"></textarea>'+
       (prService.browser ? '<div class="hint">Lưu trên trình duyệt này. Xuất JSON để sao lưu hoặc chuyển máy.</div>' : '<div class="hint">Hồ sơ được ghi thành một file JSON trong thư mục hồ sơ.</div>'),
@@ -414,10 +394,10 @@ function prDialogSaveAs(){
 function prNew(){
   if(!prService) return;
   prGuardDirty(function(){
-    appDialog({title:'Hồ sơ mới — bắt đầu từ dữ liệu mẫu',
+    appDialog({title:'Tạo hồ sơ mới',
       html:'<label for="prNewName">Tên hồ sơ</label><input id="prNewName" maxlength="60" value="Hồ sơ mới">'+
-        '<label for="prNewDesc" style="margin-top:8px">Ghi chú (tùy chọn)</label><textarea id="prNewDesc" rows="2">Bộ dữ liệu mẫu LifeHorizon — chưa chỉnh.</textarea>'+
-        '<div class="hint">Hồ sơ mới dùng toàn bộ số liệu mẫu mặc định (khác hồ sơ đang mở).</div>',
+        '<label for="prNewDesc" style="margin-top:8px">Ghi chú (tùy chọn)</label><textarea id="prNewDesc" rows="2"></textarea>'+
+        '<div class="hint">Hồ sơ mới bắt đầu với số liệu mẫu của LifeHorizon.</div>',
       okText:'Tạo hồ sơ', cancelText:'Huỷ'})
     .then(function(ok){
       if(!ok) return;
@@ -444,18 +424,23 @@ function prNew(){
   });
 }
 
-/* ===== Chuyển hồ sơ khi còn thay đổi chưa lưu: Lưu và chuyển → Bỏ thay đổi → Ở lại ===== */
+/* ===== Chuyển hồ sơ khi còn thay đổi chưa lưu — đợt 105: MỘT hộp thoại ba lựa chọn
+   (trước đây hỏi 2 lần: "Lưu và chuyển/Chưa" rồi "Bỏ thay đổi, chuyển luôn/Ở lại" — người dùng
+   yêu cầu gộp: "Không chuyển" (xanh, an toàn) / "Không lưu và Chuyển" / "Lưu và Chuyển").
+   Không thể lưu (chưa mở hồ sơ và không ở chế độ trình duyệt) thì ẩn nút "Lưu và Chuyển". ===== */
 function prGuardDirty(then){
   if(!prDirty()){ then(); return; }
   var name = prOpen ? prOpen.name : 'dữ liệu trong trình duyệt';
+  var canSave = !!prOpen || !!(prService && prService.browser);
   appDialog({title:'Có thay đổi chưa lưu',
-    html:'Thay đổi đang có chưa lưu vào <b>'+esc(name)+'</b>. Lưu trước khi chuyển?',
-    okText: (prOpen || (prService && prService.browser)) ? 'Lưu và chuyển' : 'Chưa có hồ sơ để lưu — chuyển luôn', cancelText:'Chưa'})
-  .then(function(save){
-    if(save && (prOpen || (prService && prService.browser))){ prDoSave().then(function(ok){ if(ok) then(); }); return; }
-    if(save){ then(); return; }
-    appDialog({title:'Bỏ thay đổi?', html:'Bỏ toàn bộ thay đổi chưa lưu và chuyển luôn?', okText:'Bỏ thay đổi, chuyển luôn', cancelText:'Ở lại', danger:true})
-    .then(function(discard){ if(discard) then(); });
+    html:'Thay đổi đang có chưa lưu vào <b>'+esc(name)+'</b>. Chuyển luôn hay lưu trước khi chuyển?',
+    cancelText:'Không chuyển', cancelPrimary:true,
+    midText: canSave ? 'Không lưu và Chuyển' : 'Chưa có hồ sơ để lưu — chuyển luôn',
+    okText: canSave ? 'Lưu và Chuyển' : null})
+  .then(function(what){
+    if(what === true){ prDoSave().then(function(ok){ if(ok) then(); }); return; }
+    if(what === 'mid'){ then(); return; }
+    /* false = "Không chuyển" — ở lại trang hiện tại, không đổi gì */
   });
 }
 
@@ -463,64 +448,61 @@ function prGuardDirty(then){
    phía trên chỉ còn ＋ Hồ sơ mới + Nhập JSON (đợt 30 — bỏ "Xuất JSON"/"Xóa hồ sơ đang mở" khỏi
    thanh công cụ vì mỗi hàng đã có nút Xuất/Xóa riêng; offline vẫn Nhập + Xuất bản đang hiển thị). ===== */
 function prManage(){
-  prLastSaveError = '';
-  if(!prService){ prRenderManage(); return; }
-  prRefreshList().then(prRenderManage);
+  var manager = $('profileManager');
+  prRenderManage();
+  manager.classList.add('show');
+  $('profileDone').focus();
+  prRefreshList();
 }
-function prManageToolbar(){
-  var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">';
-  if(prService){
-    h += '<button type="button" class="btn" id="prMgNew" title="Bắt đầu hồ sơ mới từ bộ dữ liệu mẫu">＋ Hồ sơ mới</button>';
+function prProfileCard(entry){
+  var file = esc(entry.file), active = prOpen && prOpen.file === entry.file;
+  var name = esc(entry.name || entry.file);
+  function action(key,label,disabled){
+    return '<button type="button" data-'+key+'="'+file+'"'+(disabled?' disabled':'')+'>'+label+'</button>';
   }
-  h += '<button type="button" class="btn" id="prMgImport" title="Thêm hồ sơ từ file JSON trên máy">Nhập JSON</button>';
-  if(!prService){
-    /* Offline không có danh sách để gắn nút Xuất từng hàng — chỉ xuất được bản đang hiển thị */
-    h += '<button type="button" class="btn" id="prMgExport" title="Tải bản đang hiển thị thành file JSON (gồm cả thay đổi chưa lưu)">Xuất JSON (bản đang mở)</button>';
-  }
-  return h + '</div>';
+  var remove = '<button type="button" data-mdel="'+file+'" aria-label="Xóa hồ sơ '+name+'">✕</button>';
+  var heading = '<strong>'+name+'</strong>'+remove;
+  if(!entry.ok) return '<article class="profile-card">'+heading+'<p>'+esc(entry.error||'Lỗi đọc file')+'</p></article>';
+  var status = active ? '<span class="pr-chip">Đang mở</span>' : '';
+  var note = entry.description ? '<p>'+esc(entry.description)+'</p>' : '';
+  var primary = active ? action('msave','Lưu',!prDirty()) : action('mopen','Mở');
+  return '<article class="profile-card'+(active?' current':'')+'">'+
+    '<div>'+heading+status+'</div><small>'+(active ? (prDirty()?'Có thay đổi chưa lưu · ':'Đã lưu · ') : '')+prTime(entry.updatedAt)+'</small>'+note+
+    '<div class="profile-row">'+primary+action('mexp','Xuất JSON')+action('mren','Đổi tên')+action('mclone','Nhân bản')+'</div></article>';
 }
 function prRenderManage(){
-  var listHtml = '';
+  var list = $('profileList');
+  var content = '<div class="profile-tools">';
+  if(prService) content += '<button type="button" class="btn" id="prMgNew">＋ Tạo mới</button>';
+  content += '<button type="button" class="btn ghost" id="prMgImport">Nhập JSON</button></div>';
   if(prService){
-    var rows = prList.map(function(e){
-      if(!e.ok){
-        return '<tr><td style="text-align:left">'+esc(e.file)+'</td><td colspan="2" style="color:#b91c1c;text-align:left">⚠ '+esc(e.error||'lỗi đọc file')+'</td>'+
-          '<td class="mact"><button type="button" class="btn mini" data-mdel="'+esc(e.file)+'">Xóa file lỗi</button></td></tr>';
-      }
-      var now = prOpen && prOpen.file === e.file;
-      return '<tr'+(now?' class="pr-now"':'')+'><td style="text-align:left"><b>'+esc(e.name||e.file)+'</b>'+(now?'<span class="pr-chip">đang mở</span>':'')+(e.description?'<div class="hint">'+esc(e.description)+'</div>':'')+
-        '<div class="hint">'+esc(e.file)+'</div></td>'+
-        '<td>'+prTime(e.updatedAt)+'</td><td>'+(e.revision!=null?e.revision:'—')+'</td>'+
-        '<td class="mact">'+
-        '<button type="button" class="btn mini ghost" data-mopen="'+esc(e.file)+'">Mở</button> '+
-        '<button type="button" class="btn mini ghost" data-mexp="'+esc(e.file)+'" title="Tải file JSON của hồ sơ này về máy">Xuất</button> '+
-        '<button type="button" class="btn mini ghost" data-mren="'+esc(e.file)+'">Đổi tên</button> '+
-        '<button type="button" class="btn mini ghost" data-mclone="'+esc(e.file)+'">Nhân bản</button> '+
-        '<button type="button" class="btn mini" data-mdel="'+esc(e.file)+'">Xóa</button></td></tr>';
-    }).join('');
-    listHtml = (prService.browser ? '<p>Hồ sơ lưu trong trình duyệt này. Xuất JSON trước khi xóa dữ liệu trang.</p>' : '<div class="hint" style="margin-bottom:6px">Thư mục: <code>'+esc(prService.dir)+'</code>. Xóa chuyển file vào <code>_trash</code> để còn khôi phục; mỗi lần ghi đè chép bản cũ vào <code>_history</code>.</div>')+
-      '<div class="scroll" style="max-height:420px"><table><thead><tr><th>Hồ sơ</th><th>Sửa lúc</th><th>Lần lưu</th><th>Thao tác</th></tr></thead><tbody>'+
-      (rows || '<tr><td colspan="4" style="text-align:left">Chưa có hồ sơ nào.</td></tr>')+
-      '</tbody></table></div>';
-  } else {
-    listHtml = '<div class="hint">Đang chạy bản web (không có dịch vụ hồ sơ trên máy): dữ liệu <b>tự lưu trong trình duyệt</b> — <b>Nhập JSON</b> để nạp hồ sơ từ file, <b>Xuất JSON</b> để tải bản đang mở về máy.</div>';
-  }
-  appDialog({title:'Quản lý hồ sơ', html: prManageToolbar() + listHtml, okText:'Xong', wide:true});
-  var wire = function(attr, fn){
-    document.querySelectorAll('#amBody [data-'+attr+']').forEach(function(b){
-      b.onclick = function(){ fn(b.getAttribute('data-'+attr)); };
+    var current = prOpen && prOpen.file;
+    var entries = prList.slice().sort(function(a,b){
+      return Number(b.file===current)-Number(a.file===current) || String(b.updatedAt).localeCompare(String(a.updatedAt));
     });
-  };
-  wire('mopen', function(f){ prOpenByFile(f); });
-  wire('mexp', prManageExport);
-  wire('mren', prManageRename);
-  wire('mclone', prManageClone);
-  wire('mdel', prManageDelete);
-  var bNew = $('prMgNew'); if(bNew) bNew.onclick = function(){ prNew(); };
-  var bImp = $('prMgImport'); if(bImp) bImp.onclick = function(){ $('prFile').click(); };
-  var bExp = $('prMgExport'); if(bExp) bExp.onclick = function(){ prExport(); };
+    content += entries.map(prProfileCard).join('') || '<p>Chưa có hồ sơ. Bấm Xong rồi chọn Lưu để giữ dữ liệu đang nhập.</p>';
+  } else content += '<button class="btn" id="prMgExport">Xuất JSON</button>';
+  if(list.__html === content) return;
+  list.__html = content;
+  var top = list.scrollTop;
+  list.innerHTML = content;
+  list.scrollTop = top;
+  function wire(attr, fn){
+    list.querySelectorAll('[data-'+attr+']').forEach(function(button){
+      button.onclick = function(){ fn(button.getAttribute('data-'+attr)); };
+    });
+  }
+  wire('msave',prDoSave);
+  wire('mopen',prOpenByFile);
+  wire('mexp',prManageExport);
+  wire('mren',prManageRename);
+  wire('mclone',prManageClone);
+  wire('mdel',prManageDelete);
+  if($('prMgNew')) $('prMgNew').onclick = prNew;
+  $('prMgImport').onclick = function(){ $('prFile').click(); };
+  if($('prMgExport')) $('prMgExport').onclick = prExport;
 }
-function prManageReload(){ prRefreshList().then(function(){ prRenderManage(); }); }
+function prManageReload(){ return prRefreshList(); }
 function prManageRename(file){
   prApi('GET','/api/profiles/file/'+encodeURIComponent(file)).then(function(p){
     appDialog({title:'Đổi tên & ghi chú hồ sơ', html:'<label for="prRenName">Tên hiển thị</label><input id="prRenName" maxlength="60" value="'+esc(p.name||'')+'">'+
@@ -553,8 +535,9 @@ function prManageClone(file){
    dữ liệu đang hiển thị trong trình duyệt (người dùng vẫn làm việc tiếp/lưu thành hồ sơ khác). */
 function prDeleteByFile(file, then){
   var isOpen = prOpen && prOpen.file === file;
+  var entry = prList.find(function(item){ return item.file === file; });
   var extra = isOpen ? '<div class="hint" style="margin-top:6px">Dữ liệu đang hiển thị vẫn còn trong trình duyệt — chỉ file hồ sơ bị xóa.</div>' : '';
-  appDialog({title:'Xóa hồ sơ?', html:'<b>'+esc(file)+(prService.browser ? '</b> sẽ bị xóa vĩnh viễn khỏi trình duyệt.' : '</b> sẽ chuyển vào thư mục <code>_trash</code> (đổi tên đủ ngày giờ để khôi phục khi cần).')+extra, okText:'Xóa', cancelText:'Huỷ', danger:true})
+  appDialog({title:'Xóa hồ sơ?', html:'<b>'+esc(entry && entry.name || file)+(prService.browser ? '</b> sẽ bị xóa vĩnh viễn khỏi trình duyệt.' : '</b> sẽ chuyển vào thư mục <code>_trash</code> (đổi tên đủ ngày giờ để khôi phục khi cần).')+extra, okText:'Xóa', cancelText:'Huỷ', danger:true})
   .then(function(ok){
     if(!ok) return;
     prApi('DELETE','/api/profiles/file/'+encodeURIComponent(file))
@@ -609,9 +592,10 @@ function prImportFile(input){
       .catch(function(e){ appDialog({title:'Không nhập được', html:esc(e.message), okText:'Đã hiểu'}); });
     }
     if(dup){
-      appDialog({title:'Trùng hồ sơ đã có', html:'Thư mục đã có hồ sơ cùng mã (<b>'+esc(dup.name||dup.file)+'</b>). Tạo bản mới với mã riêng để không ghi đè?', okText:'Tạo bản mới', cancelText:'Ghi đè file hiện có'})
+      appDialog({title:'Trùng hồ sơ đã có', html:'Thư mục đã có hồ sơ cùng mã (<b>'+esc(dup.name||dup.file)+'</b>). Tạo bản mới với mã riêng để không ghi đè?', okText:'Tạo bản mới', midText:'Ghi đè bản hiện có', cancelText:'Hủy'})
       .then(function(makeNew){
-        if(makeNew){
+        if(!makeNew) return;
+        if(makeNew === true){
           var np = buildProfile(null, p.name, p.description||'', p.state, p.viewState, p.lastRiskRun, 1);
           prPutCreate(np)
           .then(function(){ afterImport(np.id+'.json'); })
@@ -649,11 +633,12 @@ function prExport(){
 function prManageExport(file){
   prApi('GET','/api/profiles/file/'+encodeURIComponent(file)).then(function(p){
     if(!(prOpen && prOpen.file === file && prDirty())){ prDownloadProfile(p); return; }
+
     appDialog({title:'Hồ sơ đang mở có thay đổi chưa lưu',
       html:'<b>'+esc(p.name||file)+'</b> đang mở và có thay đổi chưa lưu vào file. Xuất bản nào?',
-      okText:'Bản đang chỉnh', cancelText:'File đã lưu'})
+      okText:'Bản đang chỉnh', midText:'Bản đã lưu', cancelText:'Hủy'})
     .then(function(useCurrent){
-      if(useCurrent) prExport(); else prDownloadProfile(p);
+      if(useCurrent === true) prExport(); else if(useCurrent === 'mid') prDownloadProfile(p);
       prManageReload();
     });
   }).catch(function(e){ appDialog({title:'Không đọc được hồ sơ', html:esc(e.message), okText:'Đã hiểu'}); });
@@ -664,12 +649,18 @@ function profileBarInit(){
   var sel = $('profileSelect');
   if(sel) sel.onchange = function(){ if(sel.value) prOpenByFile(sel.value); };
   var bSave = $('prSave'); if(bSave) bSave.onclick = function(){ prDoSave(); };
-  var bSaveAs = $('prSaveAs'); if(bSaveAs) bSaveAs.onclick = function(){ prDialogSaveAs(); };
-  var bMng = $('prManage'); if(bMng) bMng.onclick = function(){ prManage(); };
-  /* Đợt 101 — hai việc làm được trên bản web (không có dịch vụ hồ sơ): tải bản đang mở / nạp file */
-  var bExp = $('prExportBtn'); if(bExp) bExp.onclick = function(){ prExport(); };
-  var bNew = $('prNewWeb'); if(bNew) bNew.onclick = prNew;
-  var bImp = $('prImportBtn'); if(bImp) bImp.onclick = function(){ $('prFile').click(); };
+  var manager = $('profileManager');
+  var manage = $('prManage');
+  if(manage) manage.onclick = prManage;
+  function closeManager(){
+    manager.classList.remove('show');
+    manage.focus();
+  }
+  if($('profileDone')) $('profileDone').onclick = closeManager;
+  if(manager) manager.onclick = function(ev){ if(ev.target === manager) closeManager(); };
+  window.addEventListener('keydown',function(ev){
+    if(ev.key==='Escape' && !ev.defaultPrevented && manager.classList.contains('show')) closeManager();
+  });
   var file = $('prFile'); if(file) file.onchange = function(){ prImportFile(file); };
   /* Chỉ chặn rời trang khi đang mở HỒ SƠ FILE còn thay đổi chưa lưu vào file. Bản web không có
      hồ sơ file — dữ liệu tự lưu localStorage sau mỗi thay đổi nên refresh/tắt tab không mất gì;

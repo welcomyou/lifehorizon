@@ -155,10 +155,15 @@ function stateSig(s){
 /* ---- DOM & danh sách dùng chung (bổ sung B4 — chuyển từ inline script) ---- */
 function $(id){ return document.getElementById(id); }
 /* ================= Dialog thông báo của app — KHÔNG dùng alert/confirm mặc định trình duyệt =================
-   appDialog({title, html, okText, cancelText, danger}) → Promise: true = bấm OK/Enter · false = bấm Huỷ/Esc/bấm ngoài.
+   appDialog({title, html, okText, cancelText, danger, midText, cancelPrimary}) → Promise:
+   true = bấm OK/Enter · false = bấm Huỷ/Esc/bấm ngoài · 'mid' = bấm nút giữa (đợt 105).
    Không truyền cancelText = dialog chỉ có 1 nút OK (dùng thay cho alert).
    danger:true (đợt 101) cho thao tác MẤT DỮ LIỆU (xóa dòng, xóa hồ sơ, đặt lại): mặc định an toàn — trọng số
-   về nút huỷ, Enter ở đâu cũng là GIỮ LẠI trừ khi con trỏ đang đứng trên nút OK, nút OK màu đỏ. */
+   về nút huỷ, Enter ở đâu cũng là GIỮ LẠI trừ khi con trỏ đang đứng trên nút OK, nút OK màu đỏ.
+   midText (đợt 105 — hộp thoại 3 lựa chọn khi chuyển hồ sơ đang có thay đổi): thêm nút giữa trả về 'mid';
+   khi có nút giữa, Enter ở đâu cũng là "Không chuyển" (false) trừ khi đang đứng trên nút OK.
+   cancelPrimary:true tô nút huỷ bằng màu xanh chính (đúng yêu cầu "Không chuyển (màu xanh)").
+   okText:null ẩn nút OK (dùng khi không thể lưu — chỉ còn "Không chuyển" và nút giữa). */
 function appDialog(opt){
   opt = opt || {};
   return new Promise(function(resolve){
@@ -175,17 +180,18 @@ function appDialog(opt){
       var b = document.createElement('button'); b.className = cls; b.textContent = txt;
       b.onclick = function(){ done(val); }; btns.appendChild(b); return b;
     }
-    var cancelB = opt.cancelText ? mk(opt.cancelText, 'mcancel', false) : null;
-    var okB = mk(opt.okText || 'OK', 'mok', true);
+    var cancelB = opt.cancelText ? mk(opt.cancelText, 'mcancel' + (opt.cancelPrimary ? ' mprimary' : ''), false) : null;
+    var midB = opt.midText ? mk(opt.midText, 'mcancel', 'mid') : null;
+    var okB = opt.okText === null ? null : mk(opt.okText || 'OK', 'mok', true);
     function onKey(e){
       if(e.key === 'Escape'){ e.preventDefault(); done(false); }
-      else if(e.key === 'Enter'){ e.preventDefault(); done(opt.danger ? document.activeElement === okB : true); }
+      else if(e.key === 'Enter'){ e.preventDefault(); done((opt.danger || midB) ? document.activeElement === okB : true); }
     }
     var pressedBackdrop = false;
     mask.onpointerdown = function(ev){ pressedBackdrop = ev.target === mask; };
     mask.onclick = function(ev){ if(pressedBackdrop && ev.target === mask) done(false); }; // bấm vùng nền mờ = huỷ
     mask.classList.add('show');
-    try{ (opt.danger && cancelB ? cancelB : okB).focus(); }catch(e){}
+    try{ ((opt.danger || midB) && cancelB ? cancelB : okB).focus(); }catch(e){}
     document.addEventListener('keydown', onKey, true);
   });
 }

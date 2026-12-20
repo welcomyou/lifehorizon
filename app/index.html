@@ -222,12 +222,14 @@
   .modal .mbody{font-size:13px; color:#334155; line-height:1.55;}
   .modal .remove-plot-loans{width:fit-content;margin:10px 0 0;gap:8px;font-size:13px;cursor:pointer;}
   .modal .remove-plot-loans input{flex:none;margin:0;cursor:pointer;}
-  .modal .mbtns{display:flex; gap:8px; justify-content:flex-end; margin-top:16px;}
+  .modal .mbtns{display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top:16px;}
   .modal .mbtns button{border:none; border-radius:8px; padding:8px 16px; font-size:13px; font-weight:600; cursor:pointer;}
   .modal .mok{background:var(--blue); color:#fff;} .modal .mok:hover{background:#1d4ed8;}
   .modal .mcancel{background:#f1f5f9; color:var(--ink);} .modal .mcancel:hover{background:#e2e8f0;}
   /* Đợt 101 — dialog xóa/mất dữ liệu (appDialog danger:true): nút OK màu đỏ, con trỏ mặc định nằm ở nút hủy */
   .modal.danger .mok{background:#c62a2a;} .modal.danger .mok:hover{background:#a81f1f;}
+  /* Đợt 105 — hộp thoại 3 lựa chọn khi chuyển hồ sơ còn thay đổi: nút "Không chuyển" màu xanh chính */
+  .modal .mprimary{background:var(--blue); color:#fff;} .modal .mprimary:hover{background:#1d4ed8;}
   /* Đ30 — dialog rộng (Quản lý hồ sơ): chiếm tối đa màn hình ở cả hai chiều, tiêu đề/nút chốt cố định,
      thân cuộn riêng; bảng không còn tràn ngang như khi nhốt trong max-width 460px. */
   .modal.wide{max-width:880px; max-height:calc(100vh - 40px); display:flex; flex-direction:column;}
@@ -557,7 +559,7 @@
   }
 </style>
 <link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
-<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-45">
+<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-47">
 </head>
 <body class="trail">
 
@@ -574,20 +576,11 @@
        đợt 10: dời từ hàng riêng lên tận khoảng trống bên phải của header ===== -->
   <div id="profileBar">
     <select id="profileSelect" aria-label="Chọn hồ sơ để mở"></select>
-    <details id="profileActions">
-      <summary>Hồ sơ</summary>
-      <div>
-        <button type="button" class="hbtn" id="prSave">Lưu</button>
-        <button type="button" class="hbtn" id="prSaveAs">Lưu thành bản mới</button>
-        <!-- Bản web (không có dịch vụ hồ sơ): thay hai nút Lưu bằng Xuất / Nhập JSON — ui/profiles.js prRenderBar -->
-        <button type="button" class="hbtn" id="prNewWeb" hidden>＋ Tạo hồ sơ mới</button>
-        <button type="button" class="hbtn" id="prExportBtn" hidden>Xuất JSON (tải về máy)</button>
-        <button type="button" class="hbtn" id="prImportBtn" hidden>Nhập JSON</button>
-        <button type="button" class="hbtn" id="prManage">Quản lý</button>
-      </div>
-    </details>
-    <input type="file" id="prFile" accept=".json,application/json" hidden>
     <span id="profileStatus" role="status"></span>
+    <button type="button" class="hbtn primary" id="prSave">Lưu</button>
+    <button type="button" class="hbtn" id="prDiscard" disabled>Hủy</button>
+    <button type="button" class="hbtn" id="prManage" aria-haspopup="dialog">Hồ sơ</button>
+    <input type="file" id="prFile" accept=".json,application/json" hidden>
   </div>
 </header>
 
@@ -1015,8 +1008,9 @@
   <select id="helpPicker" aria-label="Mục hướng dẫn"></select>
   <div id="guideTabs" role="tablist" aria-label="Mục hướng dẫn"></div>
   <article id="guide-t1" hidden>
-    <p>Trên bản web, chọn <b>Lưu hồ sơ hiện tại</b> để đặt tên cho dữ liệu đang nhập. Chọn <b>Hồ sơ → Tạo hồ sơ mới</b> để bắt đầu từ mẫu, <b>Lưu</b> để cập nhật hoặc <b>Lưu thành bản mới</b> để giữ hai phiên bản. Chọn tên để mở lại. Hồ sơ chỉ lưu trong trình duyệt này. Dùng <b>Xuất JSON</b> để sao lưu trước khi xóa dữ liệu trang hoặc chuyển máy.</p>
-    <p>Trong <b>Quản lý</b>, bạn có thể đổi tên, nhân bản hoặc xóa hồ sơ. Chọn <b>Nhập JSON</b> để đọc bản sao lưu. Khi chạy ứng dụng có dịch vụ hồ sơ trên máy tính, các hồ sơ được ghi vào thư mục trên máy.</p>
+    <p>Thanh đầu trang hiển thị tên và trạng thái hồ sơ. Chọn <b>Lưu</b> để đặt tên lần đầu hoặc cập nhật hồ sơ đang mở. Chọn <b>Hủy</b> để quay về lần lưu gần nhất.</p>
+    <p>Bấm <b>Hồ sơ</b> để <b>Tạo mới</b> từ mẫu hoặc <b>Nhập JSON</b>. Trên mỗi thẻ, chọn <b>Mở</b> để chuyển hồ sơ, <b>Lưu</b> để cập nhật hồ sơ đang mở, <b>Nhân bản</b> để sao chép bản đã lưu, hoặc <b>Đổi tên</b> để sửa tên và ghi chú. Nút ✕ ở góc phải yêu cầu xác nhận xóa. Bấm <b>Xong</b> để trở về kế hoạch.</p>
+    <p>Trên web, hồ sơ lưu trong trình duyệt này. Chọn <b>Xuất JSON</b> trên thẻ cần sao lưu trước khi chuyển máy hoặc xóa dữ liệu trang.</p>
     <p>Mỗi dòng nhập được có nút × ở cuối dòng để xóa. Ứng dụng luôn hỏi lại trước khi xóa. Trên điện thoại, chạm tên mục ở thanh phía trên để sang mục khác.</p>
     <h3>Bạn muốn lập kế hoạch đến năm bao nhiêu tuổi?</h3>
     <p>Ở đây bạn chọn người làm mốc tính tuổi và khoảng thời gian muốn xem tài chính gia đình, từ hôm nay đến khi nghỉ hưu hoặc xa hơn.</p>
@@ -1203,6 +1197,13 @@
 
 
 <!-- Dialog thông báo của app (thay alert/confirm mặc định của trình duyệt) -->
+<div class="mmask" id="profileManager">
+  <div class="modal wide profiles-dialog" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <h4 id="profileTitle">Quản lý hồ sơ</h4>
+    <div class="mbody" id="profileList"></div>
+    <div class="mbtns"><button type="button" class="mok" id="profileDone">Xong</button></div>
+  </div>
+</div>
 <div class="mmask" id="appModal">
   <div class="modal" role="dialog" aria-modal="true">
     <h4 id="amTitle">Thông báo</h4>
@@ -1222,7 +1223,7 @@
 <script src="core/profiles.js"></script>
 <script src="state/defaults.js?v=20261220-40"></script>
 <script src="state/persist.js?v=20261220-45"></script>
-<script src="ui/common.js?v=20261220-45"></script>
+<script src="ui/common.js?v=20261220-46"></script>
 <script src="ui/setup.js?v=20261220-1"></script>
 <script src="ui/debt.js?v=20261220-1"></script>
 <script src="ui/bhxh.js?v=20261220-1"></script>
@@ -1230,8 +1231,8 @@
 <script src="ui/strategy.js?v=20261220-1"></script>
 <script src="ui/results.js?v=20261220-45"></script>
 <script src="ui/compare.js?v=20261219-46"></script>
-<script src="ui/profiles.js?v=20261220-45"></script>
-<script src="new2-ui/trail.js?v=12"></script>
+<script src="ui/profiles.js?v=20261220-47"></script>
+<script src="new2-ui/trail.js?v=20261220-47"></script>
 <script src="ui/app.js?v=20261220-45"></script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
