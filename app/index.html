@@ -556,7 +556,6 @@
     #guide article,.guide-head{padding:15px;}
     #guideTitle{font-size:16px;}
   }
-#tpAgeBox[hidden],#cpAgeBox[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
 <link rel="stylesheet" href="new2-ui/trail.css?v=20261220-59">
@@ -658,8 +657,8 @@
     <p class="hint">Nhập số đang có. Phân bổ ban đầu đặt ở Tab 5.</p>
     <div class="row"><div><label id="lbMMF">Quỹ MMF</label><input type="text" inputmode="numeric" class="money" id="aMMF" value="150.000.000"></div>
     <div><label id="lbTK">Tiết kiệm</label><input type="text" inputmode="numeric" class="money" id="aTK" value="50.000.000"></div></div>
-    <div class="row"><div><label id="lbTP">Quỹ Trái phiếu</label><input type="text" inputmode="numeric" class="money" id="aTP" value="200.000.000"><label id="tpAgeBox" for="tpAge" hidden>Đã giữ (tháng)<input class="num" type="text" inputmode="numeric" id="tpAge" value="24"></label></div>
-    <div><label id="lbCP">Quỹ Cổ phiếu/ETF</label><input type="text" inputmode="numeric" class="money" id="aCP" value="300.000.000"><label id="cpAgeBox" for="cpAge" hidden>Đã giữ (tháng)<input class="num" type="text" inputmode="numeric" id="cpAge" value="24"></label></div></div>
+    <div class="row"><div><label id="lbTP">Quỹ Trái phiếu</label><input type="text" inputmode="numeric" class="money" id="aTP" value="200.000.000"></div>
+    <div><label id="lbCP">Quỹ Cổ phiếu/ETF</label><input type="text" inputmode="numeric" class="money" id="aCP" value="300.000.000"></div></div>
     <div class="row"><div><label id="lbGold">Vàng — số chỉ</label><input type="text" inputmode="decimal" class="num" id="goldChi" value="4"></div>
     <div><label>Giá vàng hiện tại (đ/chỉ)</label><input type="text" inputmode="numeric" class="money" id="goldPrice" value="14.000.000"></div></div>
     <div class="hint" id="goldSellNote"></div>
@@ -1005,15 +1004,15 @@
     <p><b>Dòng đời.</b> Sau khi nhập Tab 4, đối chiếu các đoạn màu với thời gian làm việc, nghỉ và đóng bảo hiểm xã hội (BHXH). Sửa các giai đoạn còn thiếu ở Tab 4.</p>
   </article>
   <article id="guide-t2" hidden>
-    <p><b>Đã giữ (tháng).</b> Khi có số dư quỹ, nhập số tháng đã giữ vào tháng bắt đầu. Mặc định 24 tháng. Số dư mỗi quỹ được coi là một lô. Nếu mua nhiều đợt, có thể nhập tuổi lô mới nhất để ước tính thận trọng với phí giảm dần.</p>
     <h3>Gia đình đang có gì và còn nợ bao nhiêu?</h3>
     <p>Tab này ghi lại tài sản và nợ lúc bắt đầu, cùng những dự định mua nhà, bán nhà và vay tiền sau này.</p>
     <p>Nhập giá trị hiện có của từng khoản bằng đồng, riêng vàng nhập theo chỉ. Mỗi khoản chỉ ghi một lần. Tỷ lệ % cạnh tên tài sản cho biết phần của nó trong tổng tài sản hiện có, gồm cả nhà đất đã sở hữu. Bạn đặt tỷ lệ mong muốn ở Tab 5.</p>
+    <p>Số dư quỹ trái phiếu và cổ phiếu/ETF hiện có được mô phỏng như đã giữ đủ 24 tháng. Các khoản mua mới được tính thời gian nắm giữ từ lúc mua. Xem giả định phí và thuế ở hướng dẫn Tab 6.</p>
     <h3>Ghi tiền vào nhóm nào?</h3>
     <aside>Các mức dự kiến dưới đây dùng để tham khảo khi lập kế hoạch, chưa trừ lạm phát. Mô phỏng dùng mức bạn đặt ở Tab 6. Giá cổ phiếu, vàng và nhà đất có thể giảm ngay cả khi bạn đặt kỳ vọng dài hạn dương.</aside>
     <p><b>Quỹ MMF · lợi suất dự kiến 3–5%/năm.</b> Ghi phần tiền để dành cho sinh hoạt và việc đột xuất, như tiền sinh lời tự động hay quỹ thị trường tiền tệ. Mô hình coi số tiền này là có thể dùng ngay.</p>
     <p><b>Tiết kiệm · lãi suất dự kiến 4,5–7,5%/năm tùy kỳ hạn.</b> Nhập tổng tiền gốc đang gửi. Giữ đến hạn giúp bạn biết trước tiền lãi. Chia nhỏ sổ để khi cần tiền chỉ phải rút một phần, hạn chế mất lãi.</p>
-    <p><b>Quỹ trái phiếu · lợi suất dự kiến 5–7%/năm.</b> Nhập giá trị quỹ hiện tại. Nếu cần tiền giữa kỳ, bạn có thể bán một phần theo giá quỹ lúc đó. Quỹ nắm giữ trái phiếu lãi cao có thể tăng giá khi lãi suất thị trường giảm. Đổi lại, giá quỹ cũng có thể giảm và bạn có thể chịu phí rút sớm. Mô hình dùng lợi suất riêng, không giả định quỹ đi sau lãi tiết kiệm 12 tháng.</p>
+    <p><b>Quỹ trái phiếu · lợi suất dự kiến 5–7%/năm.</b> Nhập giá trị quỹ hiện tại. Nếu cần tiền giữa kỳ, bạn có thể bán một phần theo giá quỹ lúc đó. Quỹ nắm giữ trái phiếu lãi cao có thể tăng giá khi lãi suất thị trường giảm. Giá quỹ có thể giảm. Khoản mua mới có thể chịu phí rút sớm. Mô hình dùng lợi suất riêng, không giả định quỹ đi sau lãi tiết kiệm 12 tháng.</p>
     <p><b>Quỹ cổ phiếu/ETF · tăng trưởng dài hạn dự kiến 6–10%/năm.</b> Nhập giá trị thị trường hiện tại. Nếu chỉ mua cổ phiếu một công ty, kết quả phụ thuộc nhiều vào công ty đó. Quỹ đầu tư rộng giúp chia vốn cho nhiều doanh nghiệp. Đây là lý do mô hình dùng một nhóm quỹ cho phần đầu tư dài hạn. Khi cả thị trường giảm, quỹ vẫn có thể lỗ.</p>
     <p><b>Vàng · mức tăng giá dài hạn dự kiến 3–7%/năm.</b> Nhập số chỉ nguyên và giá mua một chỉ. Một lượng bằng 10 chỉ. Vàng không trả lãi. Giá trị trong tổng tài sản tính theo giá bán lại sau khi trừ chênh lệch ở Tab 6.</p>
     <h3>Nhà đất và khoản vay</h3>
@@ -1096,7 +1095,7 @@
     <p><b>Tiết kiệm.</b> Nhập lãi suất năm cho ba nhóm kỳ hạn 1–5, 6–11 và 12 tháng. Ví dụ lãi 6%/năm, gửi 100 triệu trong 6 tháng thì lãi 3 triệu. Mô hình chia sổ theo lịch cần tiền sắp tới, phần còn lại gửi 12 tháng. Nếu rút sớm, phần rút mất lãi kỳ đó.</p>
     <p><b>MMF và trái phiếu.</b> Nhập lợi suất cả năm. Lãi được cộng vào vốn mỗi tháng. MMF được coi là tiền dự phòng không mất phí.</p>
     <p><b>Vàng.</b> Nếu mua 10 triệu một chỉ và bán lại ngay được 9,8 triệu thì nhập 2 vào ô chênh lệch mua–bán. Giá mua một chỉ lấy từ Tab 2.</p>
-    <p><b>Phí quỹ giả định.</b> Mua miễn phí. Trái phiếu bán trước 12 tháng mất 1%, sau đó miễn phí. Cổ phiếu bán trước 12 tháng mất 1,5%, từ 12 đến dưới 24 tháng mất 0,5%, sau đó miễn phí. Cả nhóm cổ phiếu/ETF dùng giả định của quỹ mở. Mô hình bán lô cũ trước.</p>
+    <p><b>Phí quỹ giả định.</b> Mua miễn phí. Trái phiếu bán trước 12 tháng mất 1%, sau đó miễn phí. Cổ phiếu bán trước 12 tháng mất 1,5%, từ 12 đến dưới 24 tháng mất 0,5%, sau đó miễn phí. Cả nhóm cổ phiếu/ETF dùng giả định của quỹ mở. Mô hình bán lô cũ trước và coi số dư quỹ đầu kỳ đã giữ đủ 24 tháng.</p>
     <p><b>Thuế TNCN.</b> Tính 0,1% giá trị bán. Từ 07/2026, lô giữ đủ 24 tháng được miễn. Ví dụ bán 100 triệu quỹ cổ phiếu sau 15 tháng mất 500.000 đồng phí và 100.000 đồng thuế, nhận 99,4 triệu.</p>
     <h3>2. Đọc và chỉnh đường lợi suất</h3>
     <p>Vàng, cổ phiếu và bất động sản có biểu đồ riêng. Mỗi điểm biểu thị mức tăng hoặc giảm trong một năm tính từ tháng gốc. Điểm dưới 0% là năm mất giá. Đường giá trị cho thấy kết quả tích lũy qua nhiều năm. Tiền thuê nhà được tính riêng ở Tab 2.</p>
@@ -1211,14 +1210,14 @@
 <script src="core/pension.js?v=20261220-51"></script>
 <script src="core/compare.js?v=20261219-31"></script>
 <script src="core/debt.js?v=20261218-29"></script>
-<script src="core/simulation.js?v=20261220-fees3"></script>
-<script src="core/strategy.js?v=20261219-31"></script>
+<script src="core/simulation.js?v=20261220-fund-opening"></script>
+<script src="core/strategy.js?v=20261220-fund-opening"></script>
 <script src="core/series.js?v=20261219-32"></script>
 <script src="core/profiles.js"></script>
-<script src="state/defaults.js?v=20261220-fees3-year"></script>
+<script src="state/defaults.js?v=20261220-fund-opening"></script>
 <script src="state/persist.js?v=20261220-fees3"></script>
 <script src="ui/common.js?v=20261220-58"></script>
-<script src="ui/setup.js?v=20261220-fees3-events"></script>
+<script src="ui/setup.js?v=20261220-fund-opening"></script>
 <script src="ui/debt.js?v=20261220-57"></script>
 <script src="ui/bhxh.js?v=20261220-57"></script>
 <script src="ui/investment.js?v=20261220-45"></script>
@@ -1227,7 +1226,7 @@
 <script src="ui/compare.js?v=20261219-46"></script>
 <script src="ui/profiles.js?v=20261220-53"></script>
 <script src="new2-ui/trail.js?v=20261220-56"></script>
-<script src="ui/app.js?v=20261220-fees3"></script>
+<script src="ui/app.js?v=20261220-fund-opening"></script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

@@ -7,3 +7,4 @@ require('./debt.test');
 require('./review29.test');
 require('./newui.test');
 require('./uiconfirm.test');
+require('./fundfees.test');

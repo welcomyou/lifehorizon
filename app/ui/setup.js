@@ -15,7 +15,6 @@ function readInputs(){
   state.goldChi=numVal($('goldChi'));
   state.goldPrice=moneyVal($('goldPrice'));
   state.goldSpread=numVal($('goldSpread'));   /* chênh lệch % nhập ở Tab 6 · Lợi suất — giá bán lại tự tính, không nhập tay */
-  state.fundAge={tp:numVal($('tpAge')),cp:numVal($('cpAge'))};
   state.rates={mmf:numVal($('rMMF')),tk:numVal($('rTK')),tp:numVal($('rTP')),tkShort:numVal($('rTKShort')),tkMedium:numVal($('rTKMedium'))};
   state.sellRule=$('sellRule').value;
   state.pensionMode='simple';

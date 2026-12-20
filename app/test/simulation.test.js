@@ -248,10 +248,10 @@ test('savings-only: đường 100% tiết kiệm không trả chi duy tu BĐS',(
   near(sim.months[11].plotExp,1e8);     // phương án chính vẫn trả (BĐS còn đó)
   near(alt.nav.at(-1),1e9);             // đối chứng 100% tiết kiệm: đầu kỳ 1 tỷ, cuối kỳ nguyên 1 tỷ
 });
-test('liquid: thanh khoản trừ phí bán quỹ cổ phiếu, NAV giữ giá trị gộp',()=>{
-  let c=fresh(1),s=c.state;s.assets.cp=1e8;s.fundAge={cp:4};
+test('liquid: trừ thuế bán quỹ cổ phiếu đầu kỳ trước 07/2026, NAV giữ giá trị gộp',()=>{
+  let c=fresh(1),s=c.state;s.assets.cp=1e8;
   let m=c.runSim(false).months[0];
-  near(m.liquid,98.4e6);
+  near(m.liquid,99.9e6);
   near(m.cp,1e8);
   near(m.total,1e8);
   near(m.ledger.error,0,.005);

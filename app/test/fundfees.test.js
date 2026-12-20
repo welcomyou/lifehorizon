@@ -22,20 +22,19 @@ test('FIFO quote and partial redemption after NAV loss',()=>{
   near(sale.fee,320000);near(sale.got,99.68e6);near(b.value(),60e6);
   near(b.net(Infinity),59.04e6);
 });
-test('Opening fund age affects the first sale and advances one month at a time',()=>{
+test('Opening fund balances are treated as held for 24 months',()=>{
   const c=fresh(1),s=c.state;
-  s.assets.tp=100e6;s.fundAge={tp:5};
-  const months=c.runSim(false).months;
-  near(months[0].liquid,98.9e6);near(months[1].liquid,98.9e6);
-  near(months[7].liquid,99.9e6);
-  s.milestones[0].monthly=98.9e6;
+  c.setNow(2026*12+6);
+  s.assets.tp=100e6;s.assets.cp=100e6;
+  s.milestones[0].monthly=100e6;
   const m=c.runSim(false).months[0];
-  near(m.ledger.tpFee,1.1e6);near(m.tp,0);near(m.ledger.error,0);
+  near(m.liquid,100e6);
+  near(m.ledger.tpFee,0);near(m.ledger.error,0);
 });
 test('Old profile settings cannot override the common fund schedule',()=>{
   const c=fresh(1),s=c.state;
   s.assets.cp=100e6;s.fundAge={cp:15};s.rates.cpSellFee=4;
   const restored=c.migrateState(JSON.parse(JSON.stringify(s)));
-  assert.equal(restored.fundAge.cp,15);assert.equal(restored.rates.cpSellFee,undefined);
-  near(c.runSim(false).months[0].liquid,99.4e6);
+  assert.equal(restored.fundAge,undefined);assert.equal(restored.rates.cpSellFee,undefined);
+  near(c.runSim(false).months[0].liquid,99.9e6);
 });

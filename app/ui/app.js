@@ -123,17 +123,13 @@ function writeRateInputs(){
   $('rMMF').value=vnNumStr(state.rates.mmf);$('rTK').value=vnNumStr(state.rates.tk);$('rTP').value=vnNumStr(state.rates.tp);
   $('rTKShort').value=vnNumStr(state.rates.tkShort);$('rTKMedium').value=vnNumStr(state.rates.tkMedium);
 }
-function showFundAges(){
-  ['tp','cp'].forEach(function(k){$(k+'AgeBox').hidden=!(moneyVal($('a'+k.toUpperCase()))>0);});
-}
 function writeInputs(){
   $('startMonth').value=('0'+(state.startMonth%12+1)).slice(-2)+'/'+Math.floor(state.startMonth/12);
   $('mainName').value=state.mainName||'';
   $('birthYear').value=vnNumStr(state.birthYear);$('gender').value=state.gender;$('simYears').value=vnNumStr(state.simYears);$('infl').value=vnNumStr(state.infl);
   ['mmf','tk','tp','cp'].forEach(function(k){$('a'+k.toUpperCase()).value=fmtMoney(state.assets[k]);});
   $('goldChi').value=vnNumStr(state.goldChi);$('goldPrice').value=fmtMoney(state.goldPrice);
-  ['tp','cp'].forEach(function(k){$(k+'Age').value=vnNumStr((state.fundAge||{})[k]??24);});
-  writeRateInputs();showFundAges();
+  writeRateInputs();
   $('sellRule').value=state.sellRule;
   if(typeof cmpWrite==='function')cmpWrite();   /* Tab 8 — Tối ưu đóng BHXH */
   writePensionInputs();
@@ -275,9 +271,6 @@ initGuide();
 $('resetRates').onclick=function(){resetInvestmentDefaults('rates');};
 $('resetScenarios').onclick=function(){resetInvestmentDefaults('scenarios');};
 
-document.addEventListener('change',function(e){
-  if(e.target.id==='aTP'||e.target.id==='aCP')showFundAges();
-});
 document.querySelectorAll('input, select').forEach(function(el){
   if(el.id === 'navTabsSelect') return;   /* dropdown tab tự xử lý change phía trên */
   el.addEventListener('change', scheduleRefresh);

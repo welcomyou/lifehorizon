@@ -40,7 +40,6 @@ var state = {
     {y:32, kind:'chi', label:'Vốn con 1', amount:500000000},
     {y:37, kind:'chi', label:'Vốn con 2', amount:500000000}
   ],
-  fundAge:{tp:24,cp:24},
   assets:{mmf:150000000, tk:50000000, tp:200000000, cp:300000000},
   goldChi:4, goldPrice:14000000,
   /* Bất động sản (v8 — mọi số theo GIÁ HIỆN TẠI tại tháng gốc): mỗi BĐS một khung gồm

@@ -102,10 +102,11 @@ function FundBook(initial,rateAnnual,earlyFeePct,minMonths){
   if(initial>0)this.lots.push({principal:initial,age:this.minAge});
 }
 // Fixed planning assumptions for open funds. PIT applies to gross redemption proceeds.
-function openFund(initial,annual,key,age){
+function openFund(initial,annual,key){
   var book=new FundBook(initial,annual,0,key==='tp'?12:24);
   book.month=-1;
-  if(book.lots.length)book.lots[0].age=(age??24)-1;
+  // The opening balance reaches 24 months on the first simulation tick.
+  if(book.lots.length)book.lots[0].age=23;
   book.rateAt=function(months){
     var fee=key==='tp'?(months<12?0.01:0):(months<12?0.015:months<24?0.005:0);
     var tax=months>=24&&NOW+this.month>=2026*12+6?0:0.001;
@@ -170,9 +171,8 @@ function runSim(withBhxh,opt){
   var trendFrom=opt.capitalForecast?count-trendMonths(count):0;
   SERIES_KEYS.forEach(function(k){if(!series[k]||series[k].length!==count||series[k].some(function(r){return !finiteNumber(r)||r<=-1;}))throw new Error('Chuỗi '+k+' không đủ tháng hoặc có lợi suất không hợp lệ.');});
   var summary=bhxhSummary(),a={mmf:state.assets.mmf,cp:state.assets.cp};
-  var ages=state.fundAge||{};
-  var tp=openFund(state.assets.tp,state.rates.tp,'tp',ages.tp);
-  var equity=openFund(a.cp,0,'cp',ages.cp);
+  var tp=openFund(state.assets.tp,state.rates.tp,'tp');
+  var equity=openFund(a.cp,0,'cp');
   var savings=new SavingsBook(state.assets.tk,state.rates.tk,12); // initial balance starts a fresh 12-month term
   var chi=state.goldChi,ask=state.goldPrice,cpIdx=1,cpPeak=1,goldPeak=ask;
   /* Mỗi BĐS có chuỗi giá RIÊNG bắt đầu tick từ tháng sở hữu (ownIdx): BĐS nhận sau không nằm
@@ -685,10 +685,6 @@ function validateState(plan){
   number(state.rates.mmf,'Lãi MMF','t6',0,100,false);number(state.rates.tk,'Lãi tiết kiệm','t6',0,100,false);number(state.rates.tp,'Lãi quỹ trái phiếu','t6',0,100,false);
   if(state.rates.tkShort!==undefined)number(state.rates.tkShort,'Lãi tiết kiệm 1–5 tháng','t6',0,100,false);
   if(state.rates.tkMedium!==undefined)number(state.rates.tkMedium,'Lãi tiết kiệm 6–11 tháng','t6',0,100,false);
-  ['tp','cp'].forEach(function(key){
-    if(state.assets[key]>0&&state.fundAge&&state.fundAge[key]!==undefined)
-      number(state.fundAge[key],'Số tháng giữ quỹ '+(key==='tp'?'trái phiếu':'cổ phiếu'),'t2',0,1200,true);
-  });
   var floatingYears={};
   if(!Array.isArray(state.debtFloatingRates)||!state.debtFloatingRates.length)add('error','t6','Kịch bản lãi vay thả nổi cần mốc năm 0.');
   else state.debtFloatingRates.forEach(function(row){
