@@ -353,19 +353,90 @@ function bhxhLumpSum(person){
      liên tục đến tháng liền kề trước tháng tiếp nhận hồ sơ → đóng cuối T12/2030 → nộp từ T1/2032.
      Các trường hợp khác không có chờ 12 tháng — UI hiển thị riêng. */
   var eligMonth = raw.lastEnd + 13;
-  var A = bhxAvgAdjusted(raw, Math.max(NOW, eligMonth));
+  var result=lumpAmountAt(raw,Math.max(NOW,eligMonth));
+  result.eligMonth=eligMonth;
+  result.openRows=personPeriods(person).filter(function(p){return p.type!=='none'&&!p.to;}).length;
+  return result;
+}
+function lumpAmountAt(raw,decision){
+  var A=bhxAvgAdjusted(raw,decision);
   var L = lumpSumSplit(raw.monthsPre, raw.monthsPost);
   var monthlyCount = 1.5*L.yearsPre + L.poolRate*L.yearsPool;
   var underOneYear = raw.months < 12;
   var amount = underOneYear ? Math.min(raw.contrib22, 2*A.avg) : A.avg*monthlyCount;
-  var openRows = personPeriods(person).filter(function(p){ return p.type!=='none' && (!p.to || !String(p.to).length); }).length;
   return { ok:true, months:raw.months, monthsPre:raw.monthsPre, monthsPost:raw.monthsPost,
-           avg:A.avg, eligMonth:eligMonth, lastEnd:raw.lastEnd, split:L, monthlyCount:monthlyCount,
+           avg:A.avg, lastEnd:raw.lastEnd, split:L, monthlyCount:monthlyCount,
            amount:amount, underOneYear:underOneYear, paid22:raw.contrib22, capped:underOneYear && raw.contrib22 > 2*A.avg,
-           eligible:raw.months>=180, overlapMonths:raw.overlapMonths, monthsAfterRetire:raw.monthsAfterRetire,
-           openRows:openRows, notes:A.notes, retireIdx:raw.retIdx };
+           pensionMonthsMet:raw.months>=180, overlapMonths:raw.overlapMonths, monthsAfterRetire:raw.monthsAfterRetire,
+           notes:A.notes, retireIdx:raw.retIdx };
 }
 
+
+/* Mốc dừng là một giả định từ tháng gốc trở đi. Không bỏ tháng đã đóng
+   trong quá khứ, không ghi đè lịch dùng để tính lương hưu. */
+function lumpSchedule(person){
+  var errors=validatePensionPeriods(personPeriods(person),personBirth(person),personGender(person),'');
+  if(errors.some(function(e){return e.level==='error';})) return {error:'Sửa các dòng BHXH báo lỗi trước khi tính.'};
+  var raw=bhxhMonthsRaw(person,false);
+  if(!raw.months) return {error:'Chưa có tháng đóng BHXH.'};
+  if(raw.overlapMonths) return {error:'Các giai đoạn đóng bị trùng tháng. Kiểm tra lại lịch đóng trước khi tính.'};
+  var past=raw.recs.filter(function(r){return r.m<NOW;});
+  var floor=past.length ? past[past.length-1].m : raw.first;
+  var limit=raw.recs[Math.min(raw.months,239)-1].m;
+  return {raw:raw, floor:floor, past:past.length, limit:limit,
+    legacy:raw.first<2025*12+6, full:raw.months>=240};
+}
+
+/* Công dân Việt Nam. Đ5, 70, 102 Luật BHXH 2024, Đ14 NĐ 158, Đ9 NĐ 159.
+   Xét tháng thực trước khi làm tròn. Chỉ gọi phép tính sau khi đủ dữ kiện. */
+function lumpDecision(plan,q){
+  function stop(message){return {ok:false,message:message};}
+  if(plan.error)return stop(plan.error);
+  var raw=plan.raw, end=q.end, file=q.file, decision=q.decision;
+  var wait=q.route==='wait';
+  if(!['wait','age','abroad','ill','loss'].includes(q.route))return stop('Cần đối chiếu điều kiện riêng với cơ quan BHXH.');
+  if(wait && !plan.legacy)return stop('Không có tháng đóng còn bảo lưu trước 01/07/2025.');
+  if(wait && plan.past>=240)return stop('Đã đóng đủ 20 năm trước tháng gốc. Không thể rút theo diện nghỉ đóng.');
+  var n=raw.recs.findIndex(function(r){return r.m===end;})+1;
+  if(!n || end<plan.floor)return stop('Chọn tháng đóng cuối trong lịch, giữ đủ thời gian đã đóng.');
+  if(wait && n>=240)return stop('Đã đủ 20 năm (từ 240 tháng). Không đủ điều kiện theo diện nghỉ đóng.');
+  if(q.route==='age' && n>=180)return stop('Diện đủ tuổi yêu cầu chưa đủ 15 năm đóng (dưới 180 tháng).');
+  if(!Number.isInteger(file)||file<Math.max(NOW,2025*12+6)||file>9999*12+11)return stop('Chọn tháng nộp từ tháng gốc và từ 07/2025 trở đi.');
+  if(file<end)return stop('Tháng nộp không thể trước tháng đóng cuối.');
+  if(wait && file<end+13)return stop('Chưa đủ 12 tháng liên tục. Sớm nhất từ '+ymToStr(end+13)+'.');
+  if(q.route==='age' && file<raw.retIdx)return stop('Chưa đến tuổi nghỉ hưu thông thường theo năm sinh đã nhập.');
+  if(!Number.isInteger(decision)||decision<file||decision>9999*12+11)return stop('Tháng tính hưởng phải từ tháng nộp trở đi.');
+  var recs=raw.recs.slice(0,n);
+  if(raw.first<1995*12 || recs.some(function(r){return !(r.b>0) || !['dn','nn','tn'].includes(r.type);}))
+    return stop('Cần kiểm tra riêng thời gian trước 1995, loại đóng hoặc mức đóng không hợp lệ.');
+  var tn=recs.filter(function(r){return r.type==='tn';});
+  var deduct=tn.length && q.route!=='ill' && q.route!=='loss';
+  var beforeSupport=!!deduct && q.beforeSupport===true;
+  var support=deduct&&!beforeSupport?q.support:0;
+  if(!Number.isSafeInteger(support)||support<0||support>Math.round(tn.reduce(function(s,r){return s+r.b*.22;},0)))
+    return stop('Nhập tổng hỗ trợ của Nhà nước trong thời gian đóng tự nguyện đã chọn (đồng).');
+  var pre=Math.min(n,raw.monthsPre);
+  var selected=Object.assign({},raw,{recs:recs,months:n,monthsPre:pre,monthsPost:n-pre,lastEnd:end,
+    contrib22:recs.reduce(function(s,r){return s+r.b*.22;},0)});
+  var result=lumpAmountAt(selected,decision);
+  if(!Number.isFinite(result.amount)||result.amount<=support)return stop('Kiểm tra lại mức đóng, hỗ trợ và giả định điều chỉnh.');
+  result.amount-=support;
+  result.support=support;
+  result.beforeSupport=beforeSupport;
+  result.hasVoluntary=tn.length>0;
+  result.decision=decision;
+  return result;
+}
+
+/* Hai phương án độc lập, cùng giả định quyết định vào tháng đầu sau
+   khi ngừng đóng và hết thời gian chờ. Không giả định người dùng đủ diện. */
+function lumpScenarios(plan){
+  function estimate(route,end,delay){
+    var date=Math.max(NOW,2025*12+6,end+delay);
+    return lumpDecision(plan,{route:route,end:end,file:date,decision:date,beforeSupport:true});
+  }
+  return {wait:estimate('wait',plan.limit,13),special:estimate('ill',plan.raw.lastEnd,1)};
+}
 
 /* Chiếu dòng lương hưu NHẬP TAY theo đúng công thức runSim (hai giai đoạn — BAN_GIAO_CPI
    10/09/2026): amount là giá tại tháng gốc → nhân lạm phát đến tháng bắt đầu hưởng (p0),

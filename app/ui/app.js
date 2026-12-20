@@ -72,17 +72,11 @@ function renderTabBanner(vs){
     ? '<div class="warnbar" style="margin:0 0 10px;">⚠ <div><b>'+errs.length+' lỗi ở tab này — mô phỏng tạm dừng cho đến khi sửa:</b><ul style="margin:4px 0 0 18px;">'+errs.map(function(e){ return '<li>'+esc(e.msg)+'</li>'; }).join('')+'</ul></div></div>'
     : '';
 }
-/* U06 — chỉ dẫn dữ liệu mẫu: các tab còn nguyên bộ mẫu mặc định thì nói rõ để người mới không tưởng là hồ sơ mình */
-function renderSampleBadge(){
+/* So với toàn bộ mẫu sau khi tạo chuỗi lợi suất, bỏ qua trạng thái chỉ để xem. */
+function renderSampleBadge(signature){
   var el=$('sampleBadge'); if(!el)return;
-  var same=function(a,b){ return JSON.stringify(a)===JSON.stringify(b); };
-  var parts=[];
-  if(same(state.periods,defaultState.periods))parts.push('giai đoạn BHXH');
-  if(same(state.landPlots,defaultState.landPlots))parts.push('BĐS');
-  if(same(state.milestones,defaultState.milestones))parts.push('mốc chi');
-  if(same(state.events,defaultState.events))parts.push('sự kiện');
-  el.innerHTML = parts.length
-    ? '<div class="hint" style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:6px 10px;margin:0 0 8px;">⚠ Đang dùng <b>dữ liệu mẫu</b> ('+parts.join(', ')+') — sửa hoặc xóa cho hồ sơ của bạn.</div>'
+  el.innerHTML = (signature===sampleSignature || signature===restoredSampleSignature)
+    ? '<div class="hint" style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:6px 10px;margin:0 0 8px;">⚠ Đang dùng <b>dữ liệu mẫu</b> — hãy nhập thông tin của bạn.</div>'
     : '';
 }
 /* Signature toàn trạng thái — đặt lại sau mỗi lần refresh; ui/profiles.js so với baseline hồ sơ
@@ -96,8 +90,8 @@ function refresh(){
   var vs=validateState();   /* F14 — validate sớm, trước các khối tính hiển thị nặng */
   renderNavBadges(vs);
   renderTabBanner(vs);
-  renderSampleBadge();
   var signature=stateSig(state);
+  renderSampleBadge(signature);
   if(riskWorker&&signature!==stateSignature)stopRisk();
   stateSignature=signature;
   if(signature!==lastRiskSignature){$('riskOut').textContent=typeof prRiskRun!=='undefined'&&prRiskRun?'Dữ liệu đã thay đổi. Hãy kiểm tra lại.':'';lastRiskSignature=signature;}
@@ -286,6 +280,10 @@ document.querySelectorAll('input, select').forEach(function(el){
 });
 
 /* ===== Phục hồi dữ liệu đã lưu (nếu có) trước khi render lần đầu — F5 giữ nguyên mọi cấu hình & chuỗi lãi suất ===== */
+ensureSeries();
+var sampleSignature=stateSig(state);
+/* Khi đọc lại, migrateState loại tỷ trọng phân bổ cũ không còn dùng. */
+var restoredSampleSignature=stateSig(Object.assign({},state,{allocPolicy:{lumpEnabled:false,lumpAlloc:{}}}));
 var restoredSession = loadState();
 writeInputs();
 seedMoneyGood(document);

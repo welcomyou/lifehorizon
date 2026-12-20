@@ -459,56 +459,44 @@ $('psUsePeriods').onclick = function(){
   applyAutoPensionFor(person, true);
   refresh();
 };
-/* Nút "Tính giá trị rút BHXH 1 lần": popup mức hưởng ước tính theo khoản 3
-   Điều 70 Luật BHXH 41/2024 (tự nguyện: Điều 102) cho NGƯỜI ĐANG CHỌN ở tab con. Công thức nằm ở
-   core/pension.js (bhxhLumpSum) — file này chỉ đọc/hiển thị; không ghi state. Điều kiện hưởng
-   (khoản 1) là dữ kiện cá nhân app không kiểm tra được → chỉ nêu để người dùng tự đối chiếu. */
-$('psLumpSum').onclick = function(){
-  var person=activePersonObj(), label=personLabel(person,state.activePerson-1);
-  var r = bhxhLumpSum(person);
-  if(!r.ok){
-    appDialog({ title:r.reason==='invalid'?'Giai đoạn đóng còn lỗi':'Chưa có tháng đóng BHXH',
-      html:r.reason==='invalid'
-        ? 'Giai đoạn đóng của <b>'+esc(label)+'</b> còn lỗi định dạng tháng hoặc lương đóng — sửa các dòng được báo lỗi ở bảng “Giai đoạn đóng BHXH” rồi bấm lại. Chưa tính được mức rút.'
-        : '<b>'+esc(label)+'</b> chưa có giai đoạn đóng BHXH hợp lệ nào. Thêm giai đoạn ở bảng “Giai đoạn đóng BHXH” rồi bấm lại.',
-      okText:'Đã hiểu' });
-    return;
-  }
-  function yrTxt(v){ return fmtNumVN(v, Number.isInteger(v) ? 0 : Number.isInteger(v*2) ? 1 : 2); }
-  function mTxt(m){ var y=Math.floor(m/12), r2=m%12; return (y?y+' năm':'')+(y&&r2?' ':'')+(r2?r2+' tháng':''); }
-  var L=r.split, estimateYear=Math.floor(Math.max(NOW,r.eligMonth)/12);
-  var calculation = r.underOneYear
-    ? '22% tổng lương/thu nhập đã đóng'+(r.capped ? ', giới hạn 2 tháng bình quân' : '')
-    : yrTxt(r.monthlyCount)+' tháng bình quân × '+fmtMoney(r.avg)+' đ';
-  var split = r.underOneYear
-    ? '22% tổng lương/thu nhập đã đóng = '+fmtMoney(r.paid22)+' đ; tối đa 2 tháng bình quân = '+fmtMoney(2*r.avg)+' đ.'
-    : (L.yearsPre ? yrTxt(L.yearsPre)+' năm trước 2014 × 1,5' : '')+
-      (L.yearsPre && L.yearsPool ? ' + ' : '')+
-      (L.yearsPool ? yrTxt(L.yearsPool)+' năm '+(r.monthsPost ? 'từ 2014' : 'tháng lẻ trước 2014')+' × '+yrTxt(L.poolRate) : '')+
-      ' = '+yrTxt(r.monthlyCount)+' tháng bình quân.'+
-      (r.monthsPre%12 && r.monthsPost ? ' '+r.monthsPre%12+' tháng lẻ trước 2014 được gộp vào giai đoạn sau.' : '');
-  var warns=[];
-  if(r.overlapMonths>0) warns.push(r.overlapMonths+' tháng đóng trùng chỉ tính một lần.');
-  if(r.openRows>0) warns.push('Dòng chưa nhập “Đến tháng” được tính đến '+ymToStr(r.retireIdx)+'.');
-  var html='<div class="lsum-hero">'+
-      '<div class="lsum-caption">Số tiền ước tính</div>'+
+/* Hai kịch bản độc lập, không sửa lịch gốc hoặc cộng vào dòng tiền. */
+$('psLumpSum').onclick=function(){
+  var person=activePersonObj(), plan=lumpSchedule(person);
+  var title='BHXH một lần · '+personLabel(person,state.activePerson-1);
+  if(plan.error){appDialog({title:title,html:plan.error,okText:'Đóng'});return;}
+  var scenarios=lumpScenarios(plan);
+  function card(r,heading,condition){
+    var html='<section class="lsum-card"><h4>'+heading+'</h4>';
+    if(!r.ok)return html+'<b>'+esc(r.message)+'</b></section>';
+    var years=Math.floor(r.months/12), extra=r.months%12;
+    var duration=(years?years+' năm ':'')+(extra?extra+' tháng':'');
+    var calc=r.underOneYear?'Ước tính 22% tổng căn cứ đóng, tối đa 2 tháng bình quân':
+      fmtNumVN(r.monthlyCount,1)+' tháng × '+fmtMoney(r.avg)+' đ/tháng';
+    return html+'<div class="lsum-date">Đóng đến '+ymToStr(r.lastEnd)+' · '+duration+'</div>'+
       '<div class="lsum-amount">'+fmtMoney(r.amount)+' <small>đ</small></div>'+
-      '<div class="lsum-date">Theo giá trị dự kiến năm '+estimateYear+' · đóng đến '+ymToStr(r.lastEnd)+'</div>'+
-    '</div>'+
-    '<div class="lsum-facts">'+
-      '<div><span>Đã đóng</span><b>'+mTxt(r.months)+'</b></div>'+
-      '<div><span>Lương/thu nhập bình quân</span><b>'+fmtMoney(r.avg)+' đ/tháng</b></div>'+
-      '<div><span>Cách tính</span><b>'+calculation+'</b></div>'+
-    '</div>'+
-    '<div class="lsum-caution">Đây là mức ước tính, chưa xác nhận bạn đủ điều kiện nhận BHXH một lần.</div>'+
-    (warns.length ? '<div class="lsum-warnings">'+warns.map(function(w){ return '⚠ '+esc(w); }).join('<br>')+'</div>' : '')+
-    '<details class="lsum-more"><summary>Điều kiện và cách tính chi tiết</summary>'+
-      '<div class="lsum-more-body">'+
-        '<b>Phép tính:</b> '+split+' Tổng '+r.months+' tháng đóng (trước 2014: '+r.monthsPre+'; từ 2014: '+r.monthsPost+').<br>'+
-        '<b>Khi nào được rút?</b> Nếu đã tham gia trước 01/07/2025 và đóng chưa đủ 20 năm, trường hợp nghỉ đóng cần đủ 12 tháng không tham gia BHXH trước khi nộp hồ sơ; theo lịch nhập, mốc chờ dự kiến là '+ymToStr(r.eligMonth)+'. Các trường hợp đủ tuổi hưu nhưng chưa đủ 15 năm, định cư nước ngoài, bệnh theo luật, suy giảm khả năng lao động từ 81% hoặc khuyết tật đặc biệt nặng có điều kiện riêng; một số quân nhân, công an xuất ngũ cũng có thể được hưởng.<br>'+
-        '<b>Giả định:</b> Hệ số điều chỉnh tiền lương/thu nhập của năm '+estimateYear+' được dự phóng theo lạm phát đã nhập nếu chưa công bố. Cơ quan BHXH tính mức thực tế theo thời điểm ra quyết định. App chưa tính phần Nhà nước hỗ trợ đóng BHXH tự nguyện; phần này được tính trong một số trường hợp bệnh hoặc suy giảm khả năng lao động theo Điều 70.</div>'+
-    '</details>';
-  appDialog({ title:'Rút BHXH một lần · '+label, html:html, okText:'Đóng', cls:'lsum' });
+      '<div class="lsum-date">Ước tính tại '+ymToStr(r.decision)+(r.beforeSupport?' · chưa trừ hỗ trợ Nhà nước':'')+'</div>'+
+      '<p>'+condition+'</p><details class="lsum-more"><summary>Cách tính</summary>'+
+      '<div class="lsum-more-body">'+calc+'. Trước 2014 có '+r.monthsPre+' tháng, từ 2014 có '+r.monthsPost+' tháng.<br>'+
+      r.notes.map(esc).join('<br>')+'</div></details></section>';
+  }
+  var wait=scenarios.wait, special=scenarios.special;
+  var rule='Cần còn thời gian đóng trước 01/07/2025 chưa hưởng. Trong 12 tháng liền trước khi nộp và lúc nộp, không thuộc diện BHXH bắt buộc và không tham gia BHXH tự nguyện.';
+  if(wait.ok && plan.full)rule='Đây là tháng đóng thứ 239. Đóng thêm một tháng sẽ đủ 20 năm và mất điều kiện theo diện này. '+rule;
+  var exceptions='Chỉ khi ra nước ngoài định cư, mắc bệnh theo luật, suy giảm khả năng lao động từ 81% hoặc khuyết tật đặc biệt nặng. Không cần chờ 12 tháng.';
+  if(special.ok && special.months<180)exceptions+=' Nếu đóng dưới 15 năm và không tiếp tục tham gia, còn có thể xét diện đủ tuổi hưu. Mức khi đó tính lại theo năm hưởng.';
+  if(special.ok && special.hasVoluntary)exceptions+=' Diện định cư hoặc đủ tuổi phải trừ hỗ trợ Nhà nước nếu có. Diện bệnh, suy giảm hoặc khuyết tật giữ nguyên mức trên.';
+  appDialog({title:title,cls:'lsum',okText:'Đóng',html:
+    'Hai phương án giả định sau khi ngừng đóng. Chỉ được hưởng khi đáp ứng điều kiện tương ứng.'+
+    card(wait,'1. Nghỉ đóng trước khi đủ 20 năm',rule)+
+    card(special,'2. Rút theo diện đặc biệt trên toàn bộ lịch đóng',exceptions)+
+    '<details class="lsum-more"><summary>Điều kiện theo luật và giả định</summary><div class="lsum-more-body">'+
+    'Phương án 1 dùng tháng cuối của lịch nếu dưới 240 tháng, hoặc tháng thứ 239 nếu có thể dừng sớm. Không tính các tháng miễn đóng theo khoản 5 Điều 33 và khoản 3 Điều 34 vào thời gian chờ. Nếu đóng lại, cần xét lại lịch.<br>'+
+    'Phương án 2 dùng toàn bộ lịch, kể cả khi dưới 20 năm. Bệnh gồm ung thư, bại liệt, xơ gan mất bù, lao nặng và AIDS. Các diện này cần giấy tờ chứng minh.<br>'+
+    'Giả định quyết định hưởng vào tháng sau khi đóng lần cuối cộng thời gian chờ nếu có, sớm nhất là tháng gốc và từ 07/2025. Giá trị thực tế phụ thuộc quyết định của cơ quan BHXH. Các con số ở những năm khác nhau chưa quy về cùng sức mua.<br>'+
+    'Mỗi năm trước 2014 bằng 1,5 tháng bình quân, từ 2014 bằng 2 tháng. Nếu có cả hai giai đoạn, chuyển tháng lẻ trước 2014 sang giai đoạn sau. Khi tính tiền, 1–6 tháng tính nửa năm, 7–11 tháng tính một năm. Dưới một năm dùng số đã đóng, tối đa 2 tháng bình quân.<br>'+
+    'Thời gian đã rút không dùng lại để tính hưu. Công cụ không sửa lịch gốc. Nhóm phục viên, xuất ngũ, thôi việc tại điểm e khoản 1 Điều 70 và lao động nước ngoài cần xét riêng.<br>'+
+    '<a href="https://xaydungchinhsach.chinhphu.vn/toan-van-luat-so-41-2024-qh15-bao-hiem-xa-hoi-119240723163650489.htm" target="_blank" rel="noopener">Điều 70 và 102 Luật BHXH</a> · <a href="https://vanban.chinhphu.vn/?docid=214189&amp;pageid=27160" target="_blank" rel="noopener">Điều 14 NĐ 158</a> · <a href="https://vanban.chinhphu.vn/?docid=214269&amp;pageid=27160" target="_blank" rel="noopener">Điều 9 NĐ 159</a></div></details>'});
+  $('amBody').scrollTop=0;
 };
 /* Xác nhận nghĩa mức hưu của bản lưu cũ (migration v3 — bàn giao mục 7.2): KHÔNG suy đoán từ số tiền.
    M1: áp cho hộp của người đang chọn. */

@@ -1777,3 +1777,60 @@ test('Tóm tắt rủi ro gộp số đủ chi và xu hướng của từng nhó
   const html=c.riskSummaryHtml({n:1000,detail:{affected:252,soldToCover:466,rising:340,steady:153,declining:255}});
   assert.match(html,/748\/1.000 kịch bản đủ chi[^<]*466[^<]*7 năm cuối[^<]*340[^<]*153[^<]*255/);
 });
+test('BHXH một lần: mẫu dừng 239 tháng, chờ đủ 12 tháng, không đổi lịch gốc',()=>{
+  const c=context();c.setNow(2026*12+11);
+  const before=JSON.stringify(c.state), p=c.lumpSchedule(null);
+  assert.equal(p.limit,2033*12+1);
+  const q={route:'wait',end:p.limit,file:2034*12+2,decision:2034*12+2};
+  const r=c.lumpDecision(p,q);
+  assert.equal(r.months,239);assert.equal(r.monthlyCount,39.5);
+  near(r.amount,39.5*r.avg);
+  assert.ok(c.lumpDecision(p,{...q,decision:q.decision+12}).amount>r.amount);
+  for(const change of [{file:q.file-1},{decision:q.file-1},
+      {end:q.end+1,file:q.file+1,decision:q.file+1},{end:p.floor-1},{route:'unknown'}]){
+    const blocked=c.lumpDecision(p,{...q,...change});
+    assert.equal(blocked.ok,false);assert.equal('amount' in blocked,false);
+  }
+  assert.equal(JSON.stringify(c.state),before);
+});
+test('BHXH một lần: trước 01/07/2025, đủ tuổi, ngoại lệ và hỗ trợ tự nguyện',()=>{
+  const c=fresh(), end=2026*12+5;
+  const person={gender:'male',birthYear:1970,periods:[{from:'2025-07',to:'2026-06',type:'tn',bh:5e6,growth:0}]};
+  const q={route:'wait',end,file:end+13,decision:end+13,support:100000};
+  let p=c.lumpSchedule(person);
+  assert.equal(c.lumpDecision(p,q).ok,false);
+  assert.equal(c.lumpDecision(p,{...q,route:'age'}).ok,false);
+  assert.equal(c.lumpDecision(p,{...q,route:'age',file:p.raw.retIdx,decision:p.raw.retIdx}).ok,true);
+  const ill=c.lumpDecision(p,{...q,route:'ill',file:end,decision:end});
+  assert.equal(ill.ok,true);assert.equal(ill.support,0);
+  person.periods[0].from='2025-06';p=c.lumpSchedule(person);
+  assert.equal(c.lumpDecision(p,{...q,support:undefined}).ok,false);
+  near(c.lumpDecision(p,q).amount,c.lumpDecision(p,{...q,route:'loss'}).amount-100000);
+});
+test('BHXH một lần: không bỏ tháng đã đóng để né giới hạn và không làm tròn điều kiện 15 năm',()=>{
+  const c=fresh();c.state.birthYear=1960;
+  const row={from:'2006-01',to:'2025-12',type:'dn',bh:8e6,growth:0};
+  c.state.periods=[row];
+  const q={route:'wait',end:2025*12+10,file:2027*12,decision:2027*12};
+  assert.equal(c.lumpDecision(c.lumpSchedule(),q).ok,false);
+  row.from='2011-01';q.route='age';q.end++;
+  assert.equal(c.lumpDecision(c.lumpSchedule(),q).ok,false);
+  row.from='2011-02';
+  assert.equal(c.lumpDecision(c.lumpSchedule(),q).ok,true);
+});
+
+test('Hai phương án tự tính theo lịch, không cắt ngược thời gian đã đóng',()=>{
+  const c=context();c.setNow(2026*12+11);
+  const run=()=>c.lumpScenarios(c.lumpSchedule());
+  let r=run();
+  assert.equal(r.wait.months,239);assert.equal(r.wait.decision,2034*12+2);
+  assert.equal(r.special.months,466);assert.equal(r.special.decision,2052*12+1);
+  c.setNow(2033*12+3);r=run();
+  assert.equal(r.wait.ok,false);assert.equal(r.special.ok,true);
+  c.setNow(2026*12+11);c.state.periods.pop();r=run();
+  assert.equal(r.wait.months,165);assert.equal(r.special.months,165);
+  c.state.periods=[{type:'tn',from:'2025-06',to:'2026-07',bh:5e6,growth:0}];
+  assert.equal(run().wait.beforeSupport,true);
+  c.state.periods[0].from='2025-07';
+  assert.equal(run().wait.ok,false);assert.equal(run().special.hasVoluntary,true);
+});

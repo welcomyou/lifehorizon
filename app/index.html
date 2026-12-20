@@ -237,17 +237,14 @@
   /* Popup Rút BHXH một lần: kết quả và phép tính gọn; phần điều kiện mở khi cần. */
   .modal.lsum{max-height:calc(100vh - 40px); display:flex; flex-direction:column;}
   .modal.lsum .mbody{overflow:auto; min-height:0;}
-  .lsum-hero{text-align:center; padding:3px 0 11px;}
-  .lsum-caption{font-size:11px; color:var(--muted);}
-  .lsum-amount{font-size:28px; font-weight:800; color:var(--blue); line-height:1.3; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;}
-  .lsum-amount small{font-size:14px; font-weight:600;}
-  .lsum-date{font-size:11.5px; color:var(--muted);}
-  .lsum-facts{border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:5px 0;}
-  .lsum-facts>div{display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:12.5px;}
-  .lsum-facts span{color:var(--muted); flex:0 0 38%;}
-  .lsum-facts b{text-align:right; font-weight:650; overflow-wrap:anywhere;}
-  .lsum-caution{margin-top:10px; padding:8px 10px; border-radius:8px; background:#eff6ff; color:#1e40af; font-size:12px;}
-  .lsum-warnings{margin-top:7px; font-size:11.5px; color:#92400e;}
+  .modal.lsum{max-width:540px;max-height:calc(100dvh - 28px)}
+  .lsum-card{border:1px solid var(--line);border-radius:12px;margin-top:12px;padding:12px;background:#f6fbfa}
+  .lsum-card+.lsum-card{background:#faf8f3}
+  .lsum-card h4{margin:0 0 5px;font-size:15px;color:var(--ink)}
+  .lsum-card p{margin:7px 0 0;font-size:12px}
+  .lsum-amount{font-size:clamp(20px,5.5vw,26px);font-weight:800;color:var(--blue);line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .lsum-amount small{font-size:14px}
+  .lsum-date{font-size:12px;color:#47605c}
   .lsum-more{margin-top:10px; font-size:12px;}
   .lsum-more summary{cursor:pointer; color:var(--blue); font-weight:650;}
   .lsum-more-body{padding-top:7px; color:#475569; line-height:1.55;}
@@ -706,7 +703,7 @@
     <div>
       <div class="card">
         <h3 id="psCardTitle">Lương hưu</h3>
-        <div style="margin-top:2px; margin-bottom:4px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="btn mini" id="psUsePeriods">⚙ Tính hưu từ giai đoạn đóng</button><button type="button" class="btn mini" id="psLumpSum">💰 Tính giá trị rút BHXH 1 lần</button></div>
+        <div style="margin-top:2px; margin-bottom:4px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="btn mini" id="psUsePeriods">⚙ Tính hưu từ giai đoạn đóng</button><button type="button" class="btn mini" id="psLumpSum">Kiểm tra BHXH một lần</button></div>
         <div style="display:flex; align-items:center; gap:8px; margin-top:7px;">
           <label for="psAmount" style="flex:1; margin:0;">Mức hưu theo giá hiện tại (đ/tháng)</label>
           <span class="badge" id="psSourceChip">○ trống</span>
@@ -1007,6 +1004,7 @@
   <select id="helpPicker" aria-label="Mục hướng dẫn"></select>
   <div id="guideTabs" role="tablist" aria-label="Mục hướng dẫn"></div>
   <article id="guide-t1" hidden>
+    <p>Thông báo “Đang dùng dữ liệu mẫu” biến mất khi bạn sửa một giá trị. Các mục chưa sửa vẫn giữ số liệu mẫu.</p>
     <p>Thanh đầu trang hiện tên hồ sơ và báo khi có thay đổi chưa lưu. Chọn <b>Lưu</b> để đặt tên lần đầu hoặc cập nhật hồ sơ đang mở. Chọn <b>Hủy</b> để quay về lần lưu gần nhất.</p>
     <p>Bấm <b>Hồ sơ</b> để <b>Tạo mới</b> từ mẫu hoặc <b>Nhập JSON</b>. Trên mỗi thẻ, chọn <b>Mở</b> để chuyển hồ sơ, <b>Lưu</b> để cập nhật hồ sơ đang mở, <b>Nhân bản</b> để sao chép bản đã lưu, hoặc <b>Đổi tên</b> để sửa tên và ghi chú. Nút ✕ ở góc phải yêu cầu xác nhận xóa. Bấm <b>Xong</b> để trở về kế hoạch.</p>
     <p>Khi đổi hồ sơ, chọn <b>Không chuyển</b> để ở lại, <b>Chuyển không lưu</b> để bỏ phần vừa sửa hoặc <b>Chuyển có lưu</b> để lưu trước khi đổi. Nếu phiên chỉnh sửa bị gián đoạn, khi mở lại ứng dụng bạn có thể phục hồi bản nháp khớp với hồ sơ và lần lưu đó.</p>
@@ -1062,6 +1060,8 @@
   <article id="guide-t3" hidden>
     <h3>Mỗi người sẽ nhận lương hưu từ khi nào và được bao nhiêu?</h3>
     <p>Tab này giúp ước tính lương hưu từng người và cộng vào thu nhập gia đình ở Tab 7. Chọn đúng thành viên trước khi nhập, rồi làm lần lượt cho từng người.</p>
+    <p>Bấm <b>Kiểm tra BHXH một lần</b> để xem hai phương án tự tính. Diện nghỉ đóng dùng toàn bộ lịch nếu dưới 20 năm, hoặc dừng ở tháng thứ 239 nếu chưa đóng đủ 20 năm tại tháng gốc. Cần còn thời gian trước 01/07/2025 và đủ 12 tháng chờ. Ví dụ dừng ở 02/2033 thì sớm nhất nộp từ 03/2034.</p>
+    <p>Diện đặc biệt dùng toàn bộ lịch, giả định hưởng từ tháng sau khi ngừng đóng. Xem điều kiện và mốc tính tiền ở mỗi phương án. Nếu có BHXH tự nguyện, chú ý phần hỗ trợ Nhà nước phải trừ tùy diện. Hai phương án không cộng dồn và không thay đổi lịch gốc.</p>
     <h3>Chép từng giai đoạn từ VssID</h3>
     <p><b>1.</b> Đăng nhập VssID, vào <b>Quản lý cá nhân → Quá trình tham gia → BHXH</b>. Mở chi tiết từng giai đoạn để xem tháng bắt đầu, tháng cuối, đơn vị và mức lương hoặc thu nhập làm căn cứ đóng.</p>
     <p><b>2.</b> Đối chiếu với các dòng đã có. Bấm <b>＋ Thêm giai đoạn đóng</b> cho mỗi khoảng còn thiếu. Nhập “Từ tháng/năm” và “Đến tháng/năm” theo dạng 01/2020. Cả hai tháng đều được tính. Nếu mức lương thay đổi, tách thành dòng mới.</p>
@@ -1073,7 +1073,7 @@
     <p>Bấm <b>Tính hưu từ giai đoạn đóng</b> khi đã có đủ dữ liệu. Nếu đã có dự tính riêng, nhập mức hưu theo giá hiện tại, tháng bắt đầu nhận và tỷ lệ tăng mỗi năm. Kiểm tra lại số dùng trong phần Lương hưu.</p>
     <aside>“Giá hiện tại” cho biết sức mua hôm nay. “Khi bắt đầu nhận” là số tiền dự tính lúc về hưu. Mức tăng hưu hằng năm áp dụng sau mỗi 12 tháng hưởng.</aside>
     <p><b>Ví dụ nhập tay.</b> Nếu dự tính nhận mức tương đương 6 triệu hôm nay từ tháng 8 năm 2040, nhập 6.000.000, năm 2040, tháng 8. Với mức tăng 5%, sau 12 tháng, khoản nhận mới bằng số tiền tháng đầu nhân 1,05. Kiểm tra số tiền lúc bắt đầu nhận trước khi xem Tab 7.</p>
-    <p>Xem bảng gia đình để biết khi nào từng người bắt đầu nhận. Nút tính rút BHXH một lần giúp xem giá trị của phương án nhận một khoản. Tránh cộng đồng thời hai quyền lợi cho cùng thời gian đóng.</p>
+    <p>Xem bảng gia đình để biết khi nào từng người bắt đầu nhận. Tránh cộng đồng thời hai quyền lợi cho cùng thời gian đóng.</p>
   </article>
   <article id="guide-t5" hidden>
     <p>Trên điện thoại, nhấn × ở góc trên bên phải của mốc cần xóa, cùng hàng với “Năm thứ”. Ứng dụng hỏi lại trước khi xóa.</p>
@@ -1214,7 +1214,7 @@
 
 <script src="core/market-history.js?v=4"></script>
 <script src="core/model.js?v=20261219-5"></script>
-<script src="core/pension.js?v=20261219-31"></script>
+<script src="core/pension.js?v=20261220-51"></script>
 <script src="core/compare.js?v=20261219-31"></script>
 <script src="core/debt.js?v=20261218-29"></script>
 <script src="core/simulation.js?v=20261219-10"></script>
@@ -1226,14 +1226,14 @@
 <script src="ui/common.js?v=20261220-46"></script>
 <script src="ui/setup.js?v=20261220-1"></script>
 <script src="ui/debt.js?v=20261220-1"></script>
-<script src="ui/bhxh.js?v=20261220-1"></script>
+<script src="ui/bhxh.js?v=20261220-51"></script>
 <script src="ui/investment.js?v=20261220-45"></script>
 <script src="ui/strategy.js?v=20261220-1"></script>
 <script src="ui/results.js?v=20261220-45"></script>
 <script src="ui/compare.js?v=20261219-46"></script>
 <script src="ui/profiles.js?v=20261220-48"></script>
 <script src="new2-ui/trail.js?v=20261220-47"></script>
-<script src="ui/app.js?v=20261220-45"></script>
+<script src="ui/app.js?v=20261220-49"></script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
