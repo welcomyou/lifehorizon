@@ -29,6 +29,11 @@ function chartYears(n,X,bottom){
   var s='';
   /* nhãn năm đặt tại tháng 1 của các năm tròn nằm trong khoảng mô phỏng — bước thích ứng theo độ dài kỳ (U03) */
   var spanY = Math.ceil(n/12), yStep = spanY<=3 ? 1 : spanY<=8 ? 2 : 5;
+  /* Biểu đồ vẽ theo bề ngang thật của khung hẹp (chartW — giao diện mới trên điện thoại): thưa nhãn
+     tới khi hai nhãn cách nhau ≥ 44px để không chồng chữ. Khung mặc định 1080 luôn đủ rộng (chật nhất
+     là 100 năm: 990px × 5/100 ≈ 49px) nên yStep giữ nguyên như trước. */
+  var perYear = (X(n)-X(0))/n*12;
+  while(perYear*yStep < 44 && yStep < spanY) yStep = yStep===1 ? 2 : yStep===2 ? 5 : yStep*2;
   for(var yr = Math.ceil((Math.floor(NOW/12)+1)/yStep)*yStep; yr*12-NOW < n; yr += yStep){
     var mi2 = yr*12-NOW;
     if(mi2 < 0) continue;
@@ -66,7 +71,7 @@ function monthHighlights(a,sim){
   return html;
 }
 function drawMainChart(sim){
-  var W=1080, H=324, L=70, R=20, T=28, B=58;
+  var W=chartW($('chartBox'),1080), H=324, L=70, R=20, T=28, B=58;
   var ms = sim.months || []; if(!ms.length) return;
   var n = ms.length;
   var hasDebt=activeDebts().length>0,sonly=savingsOnlyNav(sim);
@@ -231,7 +236,7 @@ function drawAllocChart(sim){
   if(!ms.length){ $('allocChartBox').innerHTML = ''; return; }
   var hasDebt=activeDebts().length>0;
   $('allocDebtLegend').hidden=!hasDebt;
-  var W=1080, H=320, L=70, R=20, T=14, B=40;
+  var W=chartW($('allocChartBox'),1080), H=320, L=70, R=20, T=14, B=40;
   var n = ms.length;
   /* R09 — số dư ĐẦU KỲ từng nhóm (theo state, chỉ để hiển thị) làm điểm đầu các đường và nằm trong miền trục */
   var g0 = {

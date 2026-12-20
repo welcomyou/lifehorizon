@@ -300,3 +300,9 @@ function riskSummaryHtml(r){
   if(capital.limit!=null)html+='<div class="hint">Giới hạn dữ liệu cho phép thử thêm tối đa '+capital.limit+'% vốn.</div>';
   return html;
 }
+
+/* new2-ui/trail.js đo khung thật để giữ chữ trên biểu đồ dễ đọc khi màn hình hẹp. */
+function chartW(box, def){
+  try{ if(typeof uiChartWidth === 'function' && box) return uiChartWidth(box, def); }catch(e){}
+  return def;
+}

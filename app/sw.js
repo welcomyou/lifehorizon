@@ -2,13 +2,13 @@
 // - Điều hướng (index.html): mạng trước để luôn dùng bản mới, offline dùng cache
 // - File tĩnh (js/icon/manifest): cache-first stale-while-revalidate
 //   (script có ?v=… đổi mỗi bản deploy → tự tải bản mới, không kẹt cache cũ)
-const VERSION = 'v1.0.2';
+const VERSION = 'v1.1.0';
 const CACHE = `lifehorizon-${VERSION}`;
 const PRECACHE = [
-  './',
   './index.html',
+  './new2-ui/peaks.svg', './new2-ui/panda.png',
+  './new2-ui/horizon.png', './new2-ui/watercolors.png',
   './manifest.webmanifest',
-  './core/market-history.js?v=4',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
@@ -18,14 +18,24 @@ self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await Promise.allSettled(PRECACHE.map(u => cache.add(u)));
-    self.skipWaiting();
+    const page = await cache.match('./index.html');
+    if (page) {
+      const assets = [...(await page.text()).matchAll(/(?:src|href)="([^"]+\.(?:js|css)(?:\?v=[^"]*)?)"/g)].map(m => m[1]);
+      await Promise.allSettled(assets.map(u => cache.add(u)));
+      const fonts = await cache.match('./new2-ui/fonts/faces.css', {ignoreSearch:true});
+      if (fonts) {
+        const files = [...(await fonts.text()).matchAll(/url\(([^)]+\.woff2)\)/g)];
+        await Promise.allSettled(files.map(m => cache.add(new URL(m[1], fonts.url))));
+      }
+    }
+    await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k.startsWith('lifehorizon-') && k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -44,16 +54,16 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Điều hướng: mạng trước, offline rơi về bản cache
   if (e.request.mode === 'navigate') {
+    const key = './index.html';
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
       try {
         const res = await fetch(e.request);
-        cache.put('./index.html', res.clone());
+        if (res.ok && ['/', '/index.html'].includes(url.pathname)) await cache.put(key, res.clone());
         return res;
       } catch {
-        return (await cache.match('./index.html')) || Response.error();
+        return (await cache.match(key)) || Response.error();
       }
     })());
     return;

@@ -161,6 +161,11 @@ async function handleApi(req, res, url) {
 }
 
 function serveStatic(res, rel) {
+  /* Trang thử /new, /new2 đã bỏ — link cũ về trang chủ */
+  if (['/new', '/new/', '/new.html', '/new2', '/new2/', '/new2.html'].includes(rel)) {
+    res.writeHead(302, { Location: '/' });
+    return res.end();
+  }
   if (rel === '/') rel = '/index.html';
   const p = safeResolve(ROOT, path.normalize(rel).replace(/^([\\/])/, ''));
   if (!p) { res.writeHead(400); return res.end('bad path'); }

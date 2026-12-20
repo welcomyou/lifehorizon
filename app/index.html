@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<base href="/">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LifeHorizon - Dòng tiền cuộc đời</title>
@@ -11,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LifeHorizon">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="icon" href="new2-ui/peaks.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
   :root{
@@ -103,7 +104,7 @@
     #pensionLawCol #useGrid{grid-template-columns:1fr; gap:12px;}
     #pensionLawCol .pension-value{font-size:26px;}
   }
-  .plist .period{display:grid; grid-template-columns:22px minmax(86px,.8fr) minmax(86px,.8fr) minmax(52px,.5fr) minmax(110px,1.1fr) minmax(126px,1.3fr) minmax(60px,.6fr) minmax(145px,1.4fr) 30px; gap:6px; align-items:end; padding:9px 8px; border:1px solid var(--line); border-radius:10px; margin-bottom:7px; background:#fbfdff;}
+  .plist .period{display:grid; grid-template-columns:22px minmax(90px,.8fr) minmax(90px,.8fr) minmax(52px,.5fr) minmax(155px,1.1fr) minmax(126px,1.3fr) minmax(60px,.6fr) minmax(145px,1.4fr) 30px; gap:6px; align-items:end; padding:9px 8px; border:1px solid var(--line); border-radius:10px; margin-bottom:7px; background:#fbfdff;}
   .period-adjusted{background:#f1f5f9;color:var(--ink);opacity:1;text-align:right;font-variant-numeric:tabular-nums;}
   .plist .period.head{background:#f1f5f9; border:none; padding:0 8px 4px; font-size:10.5px; color:var(--muted); font-weight:700; text-transform:uppercase; align-items:center;}
   .handle{cursor:grab; color:#94a3b8; font-size:16px; text-align:center; user-select:none;}
@@ -184,7 +185,7 @@
   #riskOut + details summary{cursor:pointer;color:var(--accent,#1d4ed8);}
   .bigmsg{font-size:13.5px; font-weight:650; padding:10px 12px; border-radius:10px; margin-top:10px;}
   .ok{background:#ecfdf5; color:#065f46;} .warn{background:#fef2f2; color:#991b1b;}
-  .foot{font-size:11px; color:var(--muted); padding:12px 6px; border-top:1px dashed var(--line); margin-top:14px;}
+  .foot{font-size:12px; color:var(--muted); padding:6px; border-top:1px dashed var(--line); margin-top:8px;}
   .schart{border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:12px; background:#fbfdff;}
   .schart .top{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;}
   .schart .top b{font-size:13px;}
@@ -274,32 +275,47 @@
     .gridk{grid-template-columns:1fr 1fr;}
 
     .card{overflow-x:auto;}            /* bảng nhập nhiều cột cuộn ngang trong card, không vỡ trang */
-    /* Đ77 — Tab 3 giai đoạn đóng BHXH: xếp dọc có nhãn, hết cuộn ngang 820px */
-    .plist .period{min-width:0; grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 28px; gap:6px;}
+  }
+  @media (max-width:960px){
+    /* Đổi hàng BHXH thành thẻ khi thiếu chỗ cho chín cột. */
+    .plist .period{min-width:0; grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 34px; gap:8px 6px;}
     .plist .period>div{min-width:0;}
     .plist .period.head{display:none;}
-    .plist .period:not(.head)>div:nth-child(5){grid-column:5; grid-row:1;}
-    .plist .period:not(.head)>div:nth-child(n+6){grid-column:1/6;}
-    .plist .period:not(.head)>div:nth-child(n+2)::before{display:block;font-size:10.5px;font-weight:600;color:var(--muted);margin-bottom:2px;}
+    .period .handle{line-height:40px;}
+    .period>div:has(.del){grid-column:4;grid-row:1;}
+    .period .del{width:34px;height:40px;}
+    .period>div:has(input[disabled]:not(.period-adjusted)),.period>div:has([data-f=bh]){grid-column:1/3;}
+    .period>div:has([data-f=type]),.period>div:has([data-f=growth]){grid-column:3/5;}
+    .period>div:has(.period-adjusted){grid-column:1/-1;}
+    .period>div:has(input,select)::before{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:3px;}
     .plist .period:not(.head)>div:nth-child(2)::before{content:'Từ tháng/năm';}
     .plist .period:not(.head)>div:nth-child(3)::before{content:'Đến tháng/năm';}
     .plist .period:not(.head)>div:nth-child(4)::before{content:'Số tháng';}
-    .plist .period:not(.head)>div:nth-child(6)::before{content:'Làm việc tại';}
-    .plist .period:not(.head)>div:nth-child(7)::before{content:'Lương đóng BHXH';}
-    .plist .period:not(.head)>div:nth-child(8)::before{content:'Tăng lương %/năm';}
-    .plist .period:not(.head)>div:nth-child(9)::before{content:'Sau bù trượt giá';}
+    .period>div:has([data-f=type])::before{content:'Làm việc tại';}
+    .period>div:has([data-f=bh])::before{content:'Lương đóng BHXH';}
+    .period>div:has([data-f=growth])::before{content:'Tăng lương %/năm';}
+    .period>div:has(.period-adjusted)::before{content:'Sau bù trượt giá';}
+    .period>div:has(.period-adjusted){display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);}
+    .period .period-adjusted{width:56%;}
+  }
+  @media(max-width:374px){
+    .period>div:has([data-f=type]),.period>div:has([data-f=bh]),.period>div:has([data-f=growth]){grid-column:1/-1;}
+    .period>div:has(input[disabled]:not(.period-adjusted)){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;}
+    .period>div>input[disabled]:not(.period-adjusted){width:50%;text-align:right;}
+  }
+  @media (max-width:760px){
     .incrow{min-width:470px;} .lrow{min-width:460px;}
     /* Tab 5 thu nhập/phân bổ mobile: xem khối @media(max-width:760px) cạnh rule gốc
        .milestone-income/.milestone-allocation (đợt 77-78) — không lặp lại tại đây */
     .msrow.head{display:none;}
-    .msrow:not(.head){min-width:0;grid-template-columns:72px minmax(0,1fr) 28px;gap:8px;}
+    .msrow:not(.head){min-width:0;grid-template-columns:72px minmax(0,1fr) 38px;gap:8px;}
     .msrow:not(.head)>div{min-width:0;}
-    .msrow:not(.head)>div:nth-child(2){grid-column:2/4;}
+    .msrow:not(.head)>div:nth-child(2){grid-column:2/3;}
     .msrow:not(.head)>div:nth-child(3){grid-column:1/4;}
-    .msrow:not(.head)>div:nth-child(4){grid-column:1/3;}
-    .msrow:not(.head):not(.expense-growth-row)>div:nth-child(5){grid-column:3;grid-row:3;}
+    .msrow:not(.head)>div:nth-child(4){grid-column:1/4;}
+    .msrow:not(.head):not(.expense-growth-row)>div:nth-child(5){grid-column:3;grid-row:1;align-self:start;justify-self:end;}
     .msrow.expense-growth-row:not(.head)>div:nth-child(5){grid-column:1/4;}
-    .msrow.expense-growth-row:not(.head)>div:nth-child(6){grid-column:3;grid-row:3;}
+    .msrow.expense-growth-row:not(.head)>div:nth-child(6){grid-column:3;grid-row:1;align-self:start;justify-self:end;}
     .msrow:not(.head)>div:nth-child(-n+4)::before,.msrow.expense-growth-row:not(.head)>div:nth-child(5)::before{display:block;font-size:10.5px;font-weight:600;color:var(--muted);margin-bottom:2px;}
     .msrow:not(.head)>div:nth-child(1)::before{content:'Năm thứ';}
     .msrow:not(.head)>div:nth-child(2)::before{content:'Năm';}
@@ -404,25 +420,25 @@
   @media(max-width:760px){
     .milestone-head{display:none;}
     .milestone-income:not(.milestone-head),.milestone-allocation:not(.milestone-head){min-width:0;gap:8px;align-items:end;}
-    .milestone-income:not(.milestone-head){grid-template-columns:72px minmax(0,1fr) minmax(0,1fr) 28px;}
+    .milestone-income:not(.milestone-head){grid-template-columns:72px minmax(0,1fr) minmax(0,1fr) 38px;}
     .milestone-income:not(.milestone-head)>div{min-width:0;}
-    .milestone-income:not(.milestone-head)>div:nth-child(2){grid-column:2/5;}
+    .milestone-income:not(.milestone-head)>div:nth-child(2){grid-column:2/4;}
     .milestone-income:not(.milestone-head)>div:nth-child(3){grid-column:1/5;}
-    .milestone-income:not(.milestone-head)>div:nth-child(4){grid-column:1/4;}
+    .milestone-income:not(.milestone-head)>div:nth-child(4){grid-column:1/5;}
     .milestone-income:not(.milestone-head)>div:nth-child(5){grid-column:1/3;}
     .milestone-income:not(.milestone-head)>div:nth-child(6){grid-column:3/5;}
-    .milestone-income:not(.milestone-head)>div:nth-child(7){grid-column:4;grid-row:3;}
-    .milestone-allocation:not(.milestone-head){grid-template-columns:72px minmax(0,1fr) minmax(0,1fr) 28px;}
+    .milestone-income:not(.milestone-head)>div:nth-child(7){grid-column:4;grid-row:1;align-self:start;justify-self:end;}
+    .milestone-allocation:not(.milestone-head){grid-template-columns:72px minmax(0,1fr) minmax(0,1fr) 38px;}
     .milestone-allocation:not(.milestone-head)>div{min-width:0;}
-    .milestone-allocation:not(.milestone-head)>div:nth-child(2){grid-column:2/5;}
+    .milestone-allocation:not(.milestone-head)>div:nth-child(2){grid-column:2/4;}
     .milestone-allocation:not(.milestone-head)>div:nth-child(3){grid-column:1/5;}
-    .milestone-allocation:not(.milestone-head)>div:nth-child(4){grid-column:1/4;}
+    .milestone-allocation:not(.milestone-head)>div:nth-child(4){grid-column:1/5;}
     .milestone-allocation:not(.milestone-head)>div:nth-child(5){grid-column:1/3;}
     .milestone-allocation:not(.milestone-head)>div:nth-child(6){grid-column:3/5;}
     .milestone-allocation:not(.milestone-head)>div:nth-child(7){grid-column:1/3;}
     .milestone-allocation:not(.milestone-head)>div:nth-child(8){grid-column:3/5;}
     .milestone-allocation:not(.milestone-head)>div:nth-child(9){grid-column:1/5;}
-    .milestone-allocation:not(.milestone-head)>div:nth-child(10){grid-column:4;grid-row:3;}
+    .milestone-allocation:not(.milestone-head)>div:nth-child(10){grid-column:4;grid-row:1;align-self:start;justify-self:end;}
     .milestone-income:not(.milestone-head)>div:nth-child(-n+6)::before,
     .milestone-allocation:not(.milestone-head)>div:nth-child(-n+9)::before{display:block;font-size:10.5px;font-weight:600;color:var(--muted);margin-bottom:2px;}
     .milestone-income:not(.milestone-head)>div:nth-child(1)::before{content:'Năm thứ';}
@@ -536,25 +552,32 @@
     #guideTitle{font-size:16px;}
   }
 </style>
+<link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
+<link rel="stylesheet" href="new2-ui/trail.css?v=13">
 </head>
-<body>
+<body class="trail">
 
 <header>
   <div class="htxt">
+    <img class="brand-mark" src="new2-ui/peaks.svg" width="42" height="32" alt="">
     <div class="htxt-lines">
-      <h1>LifeHorizon - Dòng tiền cuộc đời</h1>
-      <p>Phiên bản 1.1 · Mô phỏng dòng tiền theo tháng</p>
+      <h1>LifeHorizon</h1>
+      <p>Kế hoạch tài chính gia đình</p>
     </div>
     <button type="button" id="aboutBtn" class="about-btn" aria-haspopup="dialog" aria-controls="guide" aria-label="Giới thiệu và Hướng dẫn sử dụng" title="Giới thiệu và Hướng dẫn sử dụng">i</button>
   </div>
   <!-- ===== Hồ sơ (profile) — mỗi hồ sơ là một file JSON trong thư mục profiles (app/server.js);
        đợt 10: dời từ hàng riêng lên tận khoảng trống bên phải của header ===== -->
   <div id="profileBar">
-    <span class="ptitle">Hồ sơ</span>
     <select id="profileSelect" aria-label="Chọn hồ sơ để mở"></select>
-    <button type="button" class="hbtn primary" id="prSave" title="Ghi cấu hình đang chỉnh vào file hồ sơ đang mở">💾 Lưu</button>
-    <button type="button" class="hbtn primary" id="prSaveAs" title="Sao chép cấu hình đang chỉnh sang một hồ sơ mới có tên riêng">Lưu thành bản mới</button>
-    <button type="button" class="hbtn primary" id="prManage" title="Danh sách hồ sơ + thêm mới, nhập/xuất JSON, xóa hồ sơ đang mở">Quản lý</button>
+    <details id="profileActions">
+      <summary>Hồ sơ</summary>
+      <div>
+        <button type="button" class="hbtn" id="prSave">Lưu</button>
+        <button type="button" class="hbtn" id="prSaveAs">Lưu thành bản mới</button>
+        <button type="button" class="hbtn" id="prManage">Quản lý</button>
+      </div>
+    </details>
     <input type="file" id="prFile" accept=".json,application/json" hidden>
     <span id="profileStatus" role="status"></span>
   </div>
@@ -571,8 +594,16 @@
   <button data-tab="t8">8 · BHXH hay Tiết kiệm?</button>
   <select id="navTabsSelect" aria-label="Chọn tab"></select>
 </nav>
+<div class="stepper">
+  <button id="backStep" aria-label="Mục trước">←</button>
+  <div id="stepPicker"></div>
+  <button id="nextStep" aria-label="Mục tiếp theo">→</button>
+</div>
 
 <main>
+<div class="panorama">
+  <h2 id="chapter"></h2>
+</div>
 <div id="migrationNotice" class="hint" role="status"></div>
 <div id="saveStatus" role="alert"></div>
 <div id="sampleBadge"></div>
@@ -630,7 +661,7 @@
     <div><label>Giá vàng hiện tại (đ/chỉ)</label><input type="text" inputmode="numeric" class="money" id="goldPrice" value="14.000.000"></div></div>
     <div class="hint" id="goldSellNote"></div>
   </div>
-  <div class="card">
+  <div class="card illustrated property-art">
     <h3 id="lbLandH">Bất động sản</h3>
     <p class="hint">Nhập giá thị trường hôm nay. Để trống năm sở hữu nếu đã có BĐS. Khi đó mô hình không trừ tiền mua hay giải ngân khoản vay mua mới. Nếu mua trong tương lai, giá mua được tính theo lạm phát đến cuối tháng 1 năm đã chọn. Mô hình gửi phần vốn tự có vào tiết kiệm đáo hạn vào tháng mua. Nếu thiếu vốn khi đến hạn, giao dịch mua không diễn ra.</p>
     <div id="plotList"></div>
@@ -743,9 +774,9 @@
     <div class="hint">Tự lấy từ Tab 2. Mức trả có thể đổi sau kỳ lãi ban đầu hoặc khi bán BĐS gắn vay.</div>
     <div id="debtSchedule"></div>
   </div>
-  <div class="card event-card">
+  <div class="card event-card illustrated">
     <h3>Sự kiện chi lớn</h3>
-    <div class="hint">Khoản chi một lần vào cuối tháng của “Năm thứ” đã chọn. Số tiền lúc chi được tự tính theo lạm phát.</div>
+    <div class="hint">Nhập năm thứ và số tiền theo giá hôm nay. Tháng chi và số tiền sau lạm phát sẽ tự cập nhật.</div>
     <div id="evChiList"></div>
     <button class="btn mini ghost" id="addEvChi">＋ Sự kiện chi</button>
   </div>
@@ -767,9 +798,9 @@
     <div class="milestone-scroll" id="allocationList"></div>
     <button class="btn mini ghost" id="addAllocation">＋ Thêm mốc phân bổ</button>
   </div>
-  <div class="card event-card">
+  <div class="card event-card illustrated">
     <h3>Sự kiện thu lớn</h3>
-    <div class="hint">Thưởng, thừa kế… vào cuối tháng của “Năm thứ” đã chọn. Cột “Số tiền lúc thu” tự quy đổi theo lạm phát; tiền bán BĐS nhập ở Tab 2.</div>
+    <div class="hint">Nhập tiền thưởng, thừa kế theo giá hôm nay. Tháng thu và số tiền sau lạm phát sẽ tự cập nhật. Ghi tiền bán nhà ở mục 2.</div>
     <div id="evThuList"></div>
     <button class="btn mini ghost" id="addEvThu">＋ Sự kiện thu</button>
   </div>
@@ -820,7 +851,7 @@
     </fieldset>
     <div class="hint">Mặc định là giả định dài hạn tại Việt Nam. Không tự cập nhật theo ngân hàng.</div>
   </div>
-  <div class="card">
+  <div class="card illustrated market-art">
     <div class="cardheadrow"><h3>Kịch bản lợi suất và lãi vay</h3><button type="button" class="btn mini ghost" id="resetScenarios" aria-label="Reset giá trị mặc định — Kịch bản lợi suất và lãi vay">Reset giá trị mặc định</button></div>
     <p class="hint">Độ lệch chuẩn càng cao, lợi suất càng thất thường. Chọn 20% vẫn có thể gặp năm lãi hoặc lỗ hơn 20%.</p>
     <div class="schart" id="scGold"></div>
@@ -835,41 +866,14 @@
 <!-- ============ TAB 7 — MÔ PHỎNG ============ -->
 <section id="t7" class="tab">
   <div id="simWarn"></div>
-  <div class="bigmsg" id="concl" role="status" style="margin:0 0 10px">—</div>
-  <div class="gridk">
-    <div class="kpi"><div class="t">Tuổi bắt đầu thiếu tiền</div><div class="v" id="rRunOut">—</div><div class="s" id="rRunOutS">—</div></div>
-    <div class="kpi"><div class="t">Tổng tài sản cuối kỳ</div><div class="v" id="rReal">—</div><div class="s" id="rRealS">—</div><div class="s" id="rEndW">—</div></div>
-    <div class="kpi"><div class="t">Tiền rút được cuối kỳ · giá hôm nay</div><div class="v" id="rLiq">—</div><div class="s" id="rLiqS">—</div></div>
-    <div class="kpi"><div class="t">Lương hưu / tháng (lúc bắt đầu)</div><div class="v" id="rPension">—</div><div class="s" id="rPensionS">—</div></div>
-    <div class="kpi" id="rShortCard" hidden><div class="t">Tổng tiền thiếu · giá hôm nay</div><div class="v" id="rShort">—</div><div class="s" id="rShortS">—</div></div>
-    <div class="kpi" id="debtKpis" hidden><div class="t">Tài sản ròng cuối kỳ · giá hôm nay</div><div class="v" id="rNet">—</div><div class="s" id="rNetS">—</div></div>
-  </div>
-  <div class="card" style="margin-top:10px;">
-    <div class="cardheadrow">
-      <h3>Rủi ro thị trường</h3>
-      <button type="button" class="btn" id="riskBtn">Kiểm tra 1.000 kịch bản</button>
-      <button type="button" class="btn" id="riskStop" hidden>Dừng</button>
+  <div class="card" id="assetOverview">
+    <div class="outcome">
+      <span aria-hidden="true"></span>
+      <div>
+        <h2>Tài sản theo thời gian</h2>
+        <div id="concl" role="status"></div>
+      </div>
     </div>
-    <div id="riskProgress" hidden>
-      <div><strong id="riskPhase"></strong><span id="riskTime"></span></div>
-      <progress id="riskMeter" max="100" value="0" aria-label="Tiến độ tổng ước tính"></progress>
-    </div>
-    <div id="riskOut" role="status"></div>
-    <details class="hint"><summary>Cách tính</summary>
-      <p>Cả hai chế độ giả định bán sớm theo giá hiện tại nếu dự báo thiếu tiền trong 12 tháng tới. Chỉ bán sớm BĐS được phép ở Tab 2. Các kịch bản dùng chung lạm phát ở Tab 3 và lãi vay ở Tab 6. Lợi suất sinh lại từ tham số, bỏ qua điểm kéo tay. Mua cùng tháng ưu tiên BĐS cần ít vốn tự có.</p>
-      <p>Kịch bản thiếu chi khi tiền rút được không đủ cho khoản đến hạn, kể cả khi chưa đủ vốn mua BĐS theo kế hoạch. Hai nhóm còn lại xét tài sản ròng gồm BĐS, đã trừ nợ và lạm phát.</p>
-      <p>Ứng dụng dùng số dư tài sản ròng sau lạm phát của từng tháng trong 20% thời gian cuối kỳ, làm tròn đến tháng gần nhất. Xu hướng này phản ánh cả thu, chi và biến động giá tài sản.</p>
-      <p>Khi các số dư đều dương, ứng dụng dùng hồi quy logarit để ước tính tốc độ tăng trưởng kép theo năm. Nếu có tháng tài sản ròng bằng 0 hoặc âm, ứng dụng dùng độ dốc tuyến tính theo năm chia cho trung bình giá trị tuyệt đối của các số dư trong cùng khoảng.</p>
-      <p>Trong các kịch bản đủ chi, mức giảm trên 1,5%/năm được xếp vào nhóm giảm, mức tăng trên 1,5%/năm vào nhóm tăng. Từ −1,5% đến +1,5%/năm được coi là đi ngang.</p>
-      <p>Tuổi bắt đầu giảm tính từ đỉnh bình quân gần nhất trước khi cạn tiền hoặc hết kỳ, bỏ qua nhịp phục hồi dưới 5%.</p>
-      <p>Mỗi lần bấm Kiểm tra sẽ sinh 1.000 kịch bản mới. Mọi ô dùng chung bộ kịch bản trong lần chạy đó. Mốc 90% nghĩa là ít nhất 900 trong 1.000 kịch bản đạt đồng thời các điều kiện của cột.</p>
-      <p>Tăng cùng tỷ lệ cho MMF, tiết kiệm, trái phiếu, cổ phiếu và vàng theo số dư Tab 2. Vàng tính theo giá bán, làm tròn xuống nguyên chỉ và chuyển phần lẻ vào MMF. Giữ nguyên BĐS, nợ và chiến lược từng giai đoạn ở Tab 5.</p>
-      <p>Không cạn tiền nghĩa là luôn đủ tiền chi tiêu trong suốt kỳ mô phỏng. Không giảm nghĩa là không thuộc nhóm có xu hướng giảm. Cột “Đủ chi và tăng cuối kỳ” yêu cầu đủ chi suốt kỳ, xu hướng tài sản cuối kỳ tăng trên 1,5%/năm. Tài sản vẫn có thể giảm ở từng tháng.</p>
-      <p>Ứng dụng thử tổng vốn thanh khoản đến 100 lần mức hiện có (tăng thêm 9.900%). Với các mốc 70%, 80% và 90%, ứng dụng thử các mức cách xa nhau rồi thu hẹp khoảng đã đạt đến bước 1%. Có thể bỏ sót mức thấp hơn nếu kết quả thay đổi không đều.</p>
-    </details>
-  </div>
-  <div class="card" style="margin-top:12px;">
-    <h3>Tài sản theo thời gian</h3>
     <div class="svgbox" id="chartBox"></div>
     <details class="hint" style="margin:8px 0 2px;"><summary>Đọc màu đường và chấm viền</summary><p>Màu đoạn là tài sản rút nhiều nhất để chi; nếu không rút thì là nguồn thu lớn nhất. Tiền MMF đã dùng để chi mang màu tài sản từng bán nạp vào đó. Chấm viền cho biết tài sản bán nạp MMF trong tháng. Bán để mua nhóm khác không tính là nguồn chi.</p></details>
     <div class="legend" id="srcLegend"></div>
@@ -901,6 +905,14 @@
     </div>
     <div class="hint">Biểu đồ thể hiện giá trị cuối tháng. Tiết kiệm gồm cả lãi tạm tính. Vàng tính theo giá bán lại. Tài sản ròng bằng tổng tài sản trừ dư nợ.</div>
   </div>
+  <div class="gridk">
+    <div class="kpi"><div class="t">Tuổi bắt đầu thiếu tiền</div><div class="v" id="rRunOut">—</div><div class="s" id="rRunOutS">—</div></div>
+    <div class="kpi"><div class="t">Tổng tài sản cuối kỳ</div><div class="v" id="rReal">—</div><div class="s" id="rRealS">—</div><div class="s" id="rEndW">—</div></div>
+    <div class="kpi"><div class="t">Tiền rút được cuối kỳ · giá hôm nay</div><div class="v" id="rLiq">—</div><div class="s" id="rLiqS">—</div></div>
+    <div class="kpi"><div class="t">Lương hưu / tháng (lúc bắt đầu)</div><div class="v" id="rPension">—</div><div class="s" id="rPensionS">—</div></div>
+    <div class="kpi" id="rShortCard" hidden><div class="t">Tổng tiền thiếu · giá hôm nay</div><div class="v" id="rShort">—</div><div class="s" id="rShortS">—</div></div>
+    <div class="kpi" id="debtKpis" hidden><div class="t">Tài sản ròng cuối kỳ · giá hôm nay</div><div class="v" id="rNet">—</div><div class="s" id="rNetS">—</div></div>
+  </div>
   <div class="card">
     <details class="principles">
       <summary>Nguyên tắc quản lý tài sản</summary>
@@ -910,7 +922,30 @@
     <div class="hint" style="margin:-2px 0 8px;">Bấm mũi tên để xem từng tháng. Đơn vị là triệu đồng theo giá từng năm. Cột “Giá hôm nay” quy đổi tổng tài sản theo lạm phát.</div>
     <div class="scroll" id="yearTableWrap"><table id="yearTable"></table></div>
   </div>
-  <div class="foot">Phiên bản 1.1 — số liệu mang tính mô phỏng, kết luận chỉ đúng với kịch bản hiện tại.</div>
+  <div class="card" style="margin-top:10px;">
+    <div class="cardheadrow">
+      <h3>Mô phỏng 1.000 kịch bản rủi ro thị trường ngẫu nhiên</h3>
+      <button type="button" class="btn" id="riskBtn">Chạy</button>
+      <button type="button" class="btn" id="riskStop" hidden>Dừng</button>
+    </div>
+    <div id="riskProgress" hidden>
+      <div><strong id="riskPhase"></strong><span id="riskTime"></span></div>
+      <progress id="riskMeter" max="100" value="0" aria-label="Tiến độ tổng ước tính"></progress>
+    </div>
+    <div id="riskOut" role="status"></div>
+    <details class="hint"><summary>Cách tính</summary>
+      <p>Cả hai chế độ giả định bán sớm theo giá hiện tại nếu dự báo thiếu tiền trong 12 tháng tới. Chỉ bán sớm BĐS được phép ở Tab 2. Các kịch bản dùng chung lạm phát ở Tab 3 và lãi vay ở Tab 6. Lợi suất sinh lại từ tham số, bỏ qua điểm kéo tay. Mua cùng tháng ưu tiên BĐS cần ít vốn tự có.</p>
+      <p>Kịch bản thiếu chi khi tiền rút được không đủ cho khoản đến hạn, kể cả khi chưa đủ vốn mua BĐS theo kế hoạch. Hai nhóm còn lại xét tài sản ròng gồm BĐS, đã trừ nợ và lạm phát.</p>
+      <p>Ứng dụng dùng số dư tài sản ròng sau lạm phát của từng tháng trong 20% thời gian cuối kỳ, làm tròn đến tháng gần nhất. Xu hướng này phản ánh cả thu, chi và biến động giá tài sản.</p>
+      <p>Khi các số dư đều dương, ứng dụng dùng hồi quy logarit để ước tính tốc độ tăng trưởng kép theo năm. Nếu có tháng tài sản ròng bằng 0 hoặc âm, ứng dụng dùng độ dốc tuyến tính theo năm chia cho trung bình giá trị tuyệt đối của các số dư trong cùng khoảng.</p>
+      <p>Trong các kịch bản đủ chi, mức giảm trên 1,5%/năm được xếp vào nhóm giảm, mức tăng trên 1,5%/năm vào nhóm tăng. Từ −1,5% đến +1,5%/năm được coi là đi ngang.</p>
+      <p>Tuổi bắt đầu giảm tính từ đỉnh bình quân gần nhất trước khi cạn tiền hoặc hết kỳ, bỏ qua nhịp phục hồi dưới 5%.</p>
+      <p>Mỗi lần bấm Chạy sẽ sinh 1.000 kịch bản mới. Mọi ô dùng chung bộ kịch bản trong lần chạy đó. Mốc 90% nghĩa là ít nhất 900 trong 1.000 kịch bản đạt đồng thời các điều kiện của cột.</p>
+      <p>Tăng cùng tỷ lệ cho MMF, tiết kiệm, trái phiếu, cổ phiếu và vàng theo số dư Tab 2. Vàng tính theo giá bán, làm tròn xuống nguyên chỉ và chuyển phần lẻ vào MMF. Giữ nguyên BĐS, nợ và chiến lược từng giai đoạn ở Tab 5.</p>
+      <p>Không cạn tiền nghĩa là luôn đủ tiền chi tiêu trong suốt kỳ mô phỏng. Không giảm nghĩa là không thuộc nhóm có xu hướng giảm. Cột “Đủ chi và tăng cuối kỳ” yêu cầu đủ chi suốt kỳ, xu hướng tài sản cuối kỳ tăng trên 1,5%/năm. Tài sản vẫn có thể giảm ở từng tháng.</p>
+      <p>Ứng dụng thử tổng vốn thanh khoản đến 100 lần mức hiện có (tăng thêm 9.900%). Với các mốc 70%, 80% và 90%, ứng dụng thử các mức cách xa nhau rồi thu hẹp khoảng đã đạt đến bước 1%. Có thể bỏ sót mức thấp hơn nếu kết quả thay đổi không đều.</p>
+    </details>
+  </div>
 </section>
 
 <!-- ============ TAB 8 — ĐÓNG TIẾP BHXH HAY GỬI TIẾT KIỆM ============ -->
@@ -959,17 +994,23 @@
   <div class="foot">Chưa định giá tử tuất và quyền lợi khi đóng dưới 15 năm BHXH.</div>
 </section>
 
+<div class="chapter-actions">
+  <button type="button" id="prevChapter"></button>
+  <button type="button" id="nextChapter"></button>
+</div>
 </main>
 
 <!-- Khi đổi chức năng, cập nhật hướng dẫn và ví dụ liên quan trong cùng đợt.
      Mỗi nút data-tab cần một article guide-<data-tab>. Chi phí là t4, BHXH là t3. -->
 <dialog id="guide" aria-labelledby="guideTitle">
   <div class="guide-head">
-    <h2 id="guideTitle">Giới thiệu và Hướng dẫn sử dụng</h2>
+    <h2 id="guideTitle">Hướng dẫn sử dụng</h2>
     <button class="btn ghost" type="button" id="guideClose">Đóng</button>
   </div>
+  <select id="helpPicker" aria-label="Mục hướng dẫn"></select>
   <div id="guideTabs" role="tablist" aria-label="Mục hướng dẫn"></div>
   <article id="guide-t1" hidden>
+    <p>Chọn tên hồ sơ ở đầu trang. Mở <b>Hồ sơ</b> để chọn <b>Lưu</b>, <b>Lưu thành bản mới</b> hoặc <b>Quản lý</b>. Trên điện thoại, chạm tên mục trên banner để chọn mục khác.</p>
     <h3>Bạn muốn lập kế hoạch đến năm bao nhiêu tuổi?</h3>
     <p>Ở đây bạn chọn người làm mốc tính tuổi và khoảng thời gian muốn xem tài chính gia đình, từ hôm nay đến khi nghỉ hưu hoặc xa hơn.</p>
     <p><b>Thông tin cá nhân.</b> Nhập tên, năm sinh và giới tính của người trụ cột trong gia đình, thường là bạn. Tuổi trên các biểu đồ được tính theo người này.</p>
@@ -1001,6 +1042,7 @@
     <aside>Ví dụ vay mới từ 07/2027 trong 10 năm, lãi cố định 2 năm đầu. Nhập thời hạn 120 tháng, chọn “Cố định → Thả nổi” và nhập 24 tháng cố định. Kỳ trả đầu vào 08/2027. Với khoản vay đang trả, chỉ nhập số tháng còn lại. Nhập 0 tháng cố định nếu đã thả nổi.</aside>
   </article>
   <article id="guide-t4" hidden>
+    <p>Trên điện thoại, nhấn × ở góc trên bên phải của mốc cần xóa, cùng hàng với “Năm thứ”.</p>
     <h3>Gia đình cần bao nhiêu tiền mỗi tháng và khi nào cần chi lớn?</h3>
     <p>Tab này giúp bạn lập lịch chi từ nay đến cuối kế hoạch. Tách các khoản tăng theo giá cả, khoản giữ nguyên mỗi tháng và khoản chỉ chi một lần.</p>
     <aside><b>Một mốc có hiệu lực từ tháng nào?</b> Nếu bắt đầu vào 07/2026, mốc năm thứ 2 áp dụng từ 07/2028 và tiếp tục mỗi tháng đến mốc kế tiếp của cùng nhóm. Nếu không có mốc mới, mức đó áp dụng đến cuối kế hoạch. Mỗi mốc ghi tổng mới của nhóm.</aside>
@@ -1013,6 +1055,7 @@
     <h3>Lịch trả nợ dự kiến</h3>
     <p>Xem số tiền trả cả gốc và lãi lấy từ Tab 2. Để ý các tháng bắt đầu vay, chuyển sang lãi thả nổi và hết nợ. Nếu số tiền chưa đúng, kiểm tra khoản vay ở Tab 2 và lãi vay ở Tab 6. Tránh cộng lại tiền trả nợ vào chi phí cố định.</p>
     <h3>Sự kiện chi lớn</h3>
+    <p class="trail-guide">Nhập “Năm thứ” để xem cột “Tháng/năm” tự cập nhật. Ví dụ, bắt đầu 07/2026 và nhập 2 thì khoản chi phát sinh cuối tháng 07/2028.</p>
     <p>Bấm <b>＋ Sự kiện chi</b>, nhập năm thứ, tên và số tiền theo giá hôm nay. Ví dụ sửa nhà sau 3 năm, nhập 3 và 100 triệu nếu sửa hôm nay tốn 100 triệu. Ứng dụng cộng lạm phát và trừ tiền một lần vào cuối tháng tương ứng. Khoản này tự kết thúc sau lần chi.</p>
   </article>
   <article id="guide-t3" hidden>
@@ -1032,6 +1075,7 @@
     <p>Xem bảng gia đình để biết khi nào từng người bắt đầu nhận. Nút tính rút BHXH một lần giúp xem giá trị của phương án nhận một khoản. Tránh cộng đồng thời hai quyền lợi cho cùng thời gian đóng.</p>
   </article>
   <article id="guide-t5" hidden>
+    <p>Trên điện thoại, nhấn × ở góc trên bên phải của mốc cần xóa, cùng hàng với “Năm thứ”.</p>
     <h3>Gia đình kiếm được bao nhiêu và muốn chia tiền đầu tư ra sao?</h3>
     <p>Tab này có hai lịch riêng. Lịch thu nhập cho biết mỗi tháng gia đình nhận bao nhiêu tiền. Lịch phân bổ cho biết bạn muốn giữ bao nhiêu tiền dự phòng và đầu tư phần còn lại thế nào.</p>
     <h3>Thu nhập hằng tháng</h3>
@@ -1048,6 +1092,7 @@
     <p><b>Xem xét cân bằng mỗi.</b> Có thể bắt đầu với 12 tháng để hạn chế giao dịch. Thử 6 tháng nếu muốn kiểm tra tỷ trọng thường xuyên hơn. So số lần mua bán và phí ở Tab 7. Tiền dư vẫn có thể đầu tư mỗi tháng và mốc phân bổ mới được xét ngay.</p>
     <p><b>Đồng bộ theo thu nhập</b> thêm mốc phân bổ trùng mốc thu nhập và xóa các mốc riêng ngoài năm 0. Nếu muốn đổi cách đầu tư trước khi nghỉ việc, hãy giữ hai lịch riêng.</p>
     <h3>Sự kiện thu lớn</h3>
+    <p class="trail-guide">Nhập “Năm thứ” để xem cột “Tháng/năm” tự cập nhật. Ví dụ, bắt đầu 07/2026 và nhập 2 thì khoản thu phát sinh cuối tháng 07/2028.</p>
     <p>Bấm <b>＋ Sự kiện thu</b>, nhập năm thứ, tên và số tiền theo giá hôm nay. Ví dụ nhận thưởng một lần sau 2 năm, nhập 2 và 50 triệu. Với lạm phát 5%, ứng dụng cộng khoảng 55,1 triệu vào cuối tháng tương ứng. Tiền bán nhà đã được tính ở Tab 2.</p>
   </article>
   <article id="guide-t6" hidden>
@@ -1072,7 +1117,7 @@
   <article id="guide-t7" hidden>
     <h3>Gia đình có đủ tiền để sống đến cuối kế hoạch?</h3>
     <p>Tab 7 giúp bạn tìm thời điểm thiếu tiền, hiểu vì sao phải mua bán tài sản và xem kế hoạch có chịu được những năm thị trường khó khăn hay không. Dữ liệu đã lấy từ sáu tab trước.</p>
-    <h3>Biểu đồ và bảng năm dùng một kịch bản</h3>
+    <h3>Đọc hai biểu đồ và bảng năm</h3>
     <p>Ứng dụng tự tính từng tháng theo các đường lợi suất và lãi vay đang hiển thị ở Tab 6, kể cả điểm bạn kéo tay. Xem <b>tuổi bắt đầu thiếu tiền</b> trước. Nếu có thiếu, mở năm đó trong “Kế hoạch theo năm” để tìm khoản đến hạn, kể cả tiền mua nhà.</p>
     <h3>1. Tài sản theo thời gian — gia đình còn bao nhiêu?</h3>
     <p>Đọc từ trái sang phải theo thời gian. Trục đứng của cả hai biểu đồ tính bằng tỷ đồng. Ví dụ 1,5 trên trục này là 1 tỷ 500 triệu đồng. Di chuột hoặc kéo ngón tay trên biểu đồ để xem tháng, tuổi và các khoản tiền. Vạch đứng liền đánh dấu lúc người chính nghỉ hưu. Vạch đứng nét đứt đánh dấu lúc mỗi người bắt đầu nhận lương hưu. Hai thời điểm này có thể khác nhau.</p>
@@ -1099,10 +1144,10 @@
       <p><b>Khi sắp chi lớn,</b> mô hình nhìn trước 12 tháng để chuẩn bị tiền và chọn kỳ hạn gửi phù hợp. Nếu dự báo hụt tiền, mô hình có thể bán sớm nhà đất bạn cho phép bán ở Tab 2.</p>
       <p>Mở mũi tên ở từng năm để xem tháng nào mua, bán hoặc rút tiền, số tiền và lý do của từng giao dịch.</p>
     </div>
-    <h3>“Kiểm tra 1.000 kịch bản” trả lời câu hỏi gì?</h3>
+    <h3>Mô phỏng rủi ro thị trường</h3>
     <p>Nếu thị trường diễn biến khác đi, gia đình còn đủ tiền chi trong bao nhiêu trường hợp? Bấm nút để chạy thêm 1.000 lần ngẫu nhiên. Bạn có thể gặp cả những năm thuận lợi lẫn những đợt giảm mạnh đúng lúc cần tiền.</p>
     <p>Thanh tiến độ tính chung thời gian kiểm tra kịch bản và tìm vốn cần thêm. Khi các tỷ lệ đầu tiên xuất hiện, ứng dụng có thể vẫn đang thử các mức vốn. Thời gian còn lại là ước tính, được cập nhật theo tốc độ chạy và số mức còn cần thử.</p>
-    <p>Mỗi lần bấm, ứng dụng tạo lại lợi suất vàng, cổ phiếu và nhà đất từ mức kỳ vọng và độ biến động ở Tab 6, bỏ qua điểm kéo tay. Các lần thử dùng chung lạm phát và lãi vay. Biểu đồ chính vẫn thể hiện kịch bản bạn chỉnh ở Tab 6.</p>
+    <p>Ở cuối mục Mô phỏng, bấm <b>Chạy</b> để thử 1.000 kịch bản ngẫu nhiên. Mỗi lần chạy, ứng dụng tạo lại lợi suất vàng, cổ phiếu và nhà đất từ mức kỳ vọng và độ biến động ở Tab 6, bỏ qua điểm kéo tay. Các lần thử dùng chung lạm phát và lãi vay. Biểu đồ chính vẫn thể hiện kịch bản bạn chỉnh ở Tab 6.</p>
     <aside>Nếu 80 trong 1.000 trường hợp thiếu tiền, tức 8% số lần thử bị thiếu ít nhất một lần. Trong bảng vốn cần thêm, mốc 90% nghĩa là ít nhất 900 lần thử đạt cùng lúc các điều kiện của cột. Kết quả có thể thay đổi khi chạy lại.</aside>
     <p>“Đủ chi” xét cả kỳ. Xu hướng tăng, đi ngang hay giảm xét tài sản ròng sau lạm phát trong 20% thời gian cuối. Một gia đình vẫn có thể đủ tiền chi suốt kỳ dù tài sản giảm dần.</p>
     <p><b>Đọc bảng vốn cần thêm.</b> Chọn hàng 70%, 80% hoặc 90%, rồi chọn cột theo mục tiêu. Ví dụ ô “Không cạn tiền” ở hàng 90% ghi +20% thì với 1 tỷ vốn thanh khoản ban đầu, mô hình cần thêm khoảng 200 triệu để ít nhất 900 lượt đủ chi. Mở ô để xem số tiền từng nhóm. Mỗi ô là một phương án riêng, không cộng các ô lại.</p>
@@ -1141,7 +1186,7 @@
     đầu tư – rút tiền theo từng giai đoạn của Tab 7.</p>
     <ul style="margin:8px 0; padding-left:18px;">
     <li>Mọi phép tính chạy ngay trong trình duyệt của anh/chị — dữ liệu chỉ lưu trên máy, không gửi đi đâu.</li>
-    <li>Sao lưu hoặc chuyển máy qua <b>Quản lý → Nhập/Xuất JSON</b>.</li>
+    <li>Sao lưu hoặc chuyển máy qua <b>Hồ sơ → Quản lý → Nhập/Xuất JSON</b>.</li>
     <li>Số liệu mang tính mô phỏng, kết luận chỉ đúng với kịch bản đang nhập — không phải tư vấn tài chính.</li>
     </ul>
     <p>Mã nguồn mở trên GitHub:
@@ -1170,15 +1215,16 @@
 <script src="core/profiles.js"></script>
 <script src="state/defaults.js?v=20261219-9"></script>
 <script src="state/persist.js?v=20261219-8"></script>
-<script src="ui/common.js?v=20261219-10"></script>
+<script src="ui/common.js?v=20261220-11"></script>
 <script src="ui/setup.js?v=20261219-10"></script>
 <script src="ui/debt.js?v=20261216-24"></script>
 <script src="ui/bhxh.js?v=20261219-31"></script>
-<script src="ui/investment.js?v=20261219-8"></script>
+<script src="ui/investment.js?v=20261220-10"></script>
 <script src="ui/strategy.js?v=20261218-29"></script>
-<script src="ui/results.js?v=20261219-33"></script>
+<script src="ui/results.js?v=20261220-34"></script>
 <script src="ui/compare.js?v=20261219-46"></script>
 <script src="ui/profiles.js?v=20261216-23"></script>
+<script src="new2-ui/trail.js?v=10"></script>
 <script src="ui/app.js?v=20261219-11"></script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {

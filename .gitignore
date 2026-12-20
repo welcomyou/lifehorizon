@@ -42,6 +42,13 @@ app/test/audit-input-results.json
 app/test/audit-return-results.json
 app/test/model-diagnostics.json
 
+# ---- Vân tay HTML biểu đồ trên dữ liệu MẪU (app/test/_chartfixture.js) — chứng minh giao diện cũ
+#      vẽ y như trước sau khi thêm chartW; giữ trong repo để npm test chạy được ở máy khác ----
+audit/*
+!audit/2026-12-20-ui-new/
+audit/2026-12-20-ui-new/*
+!audit/2026-12-20-ui-new/chart-baseline.json
+
 # ---- Tài liệu phát triển nội bộ (AGENTS.md/docs chứa số liệu phân tích hồ sơ
 #      chính THẬT) — KHÔNG đưa lên repo public; vẫn giữ nguyên trên máy ----
 AGENTS.md

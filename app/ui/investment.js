@@ -16,7 +16,7 @@ function renderSeriesChart(boxId, key, title, color){
   var arr = state.series[key], n = arr.length, meta = state.seriesMeta[key];
   var nY = Math.max(1, Math.ceil(n/12)); // số năm hiển thị (mỗi chấm = 1 năm)
   function yearRet(j){ var p=1; for(var q=12*j; q<12*j+12 && q<n; q++) p *= (1+arr[q]); return p-1; } // lợi suất gộp cả năm = tích 12 tháng
-  var W=1080, H=210, L=46, R=50, T=16, B=26;
+  var W=chartW(box0,1080), H=210, L=46, R=50, T=16, B=26, pr=W<600?3.5:5, ph=pr+1.5, pd=pr+2; /* pr/ph/pd = bán kính chấm thường/khi trỏ/khi kéo; khung hẹp (điện thoại) chấm nhỏ hơn để không dính nhau */
   var yMin=-0.65, yMax=0.80; // giới hạn kéo MỖI NĂM (khớp kẹp −65%…+80% của chuỗi sinh sẵn)
   function X(i){ return L + i/Math.max(1,n-1)*(W-L-R); }
   function Xy(j){ return X(Math.min(n-1, 12*j+11)); } // chấm năm j đặt tại CUỐI năm j — đúng thời điểm lợi suất năm đó hiện thực, ăn khớp trục thời gian với đường NAV theo tháng
@@ -75,10 +75,13 @@ function renderSeriesChart(boxId, key, title, color){
   var barD = ''; for(var jb=0; jb<nY; jb++){ barD += (jb?' L':'M')+Xy(jb).toFixed(1)+','+Y(yearRet(jb)).toFixed(1); }
   s += '<path id="bars-'+key+'" d="'+barD+'" fill="none" stroke="'+color+'" stroke-width="1" stroke-opacity="0.35" stroke-dasharray="4 4"/>'; // đường nối các điểm lợi suất NĂM: mảnh, mờ, nét đứt
   for(var j2=0;j2<nY;j2++){
-    s += '<circle class="pt" data-y="'+j2+'" cx="'+Xy(j2).toFixed(1)+'" cy="'+Y(yearRet(j2)).toFixed(1)+'" r="5" fill="'+color+'" stroke="#fff" stroke-width="1.5"/>';
+    s += '<circle class="pt" data-y="'+j2+'" cx="'+Xy(j2).toFixed(1)+'" cy="'+Y(yearRet(j2)).toFixed(1)+'" r="'+pr+'" fill="'+color+'" stroke="#fff" stroke-width="1.5"/>';
   }
-  for(var yr=0; yr<n; yr+=120){ s += '<text x="'+X(yr)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="#64748b">năm '+Math.round(yr/12)+'</text>'; }
-  s += '<text x="'+(W-R-2)+'" y="'+(H-8)+'" text-anchor="end" font-size="10" fill="#94a3b8">tháng →</text>';
+  /* Nhãn năm mỗi 10 năm (120 tháng); khung hẹp thì nhảy bước đôi (chartW) tới khi cách nhau ≥ 56px —
+     khung mặc định 1080 luôn đủ rộng nên bước giữ nguyên 120 như trước. */
+  var yl=120; while((W-L-R)*yl/n < 56 && yl*2<=n) yl*=2;
+  for(var yr=0; yr<n; yr+=yl){ s += '<text x="'+X(yr)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="#64748b">năm '+Math.round(yr/12)+'</text>'; }
+  if(W>=600) s += '<text x="'+(W-R-2)+'" y="'+(H-8)+'" text-anchor="end" font-size="10" fill="#94a3b8">tháng →</text>'; /* khung hẹp: chỗ này đã có nhãn năm cuối */
   s += '</svg></div>';
   var box = $(boxId);
   if(box.__html === s && box.__series===arr) return; /* F07 — không đổi thì giữ nguyên SVG/handler/focus (kéo chấm không bị ngắt) */
@@ -116,7 +119,7 @@ function renderSeriesChart(boxId, key, title, color){
     for(d0=0; d0<12; d0++){ var g0 = Math.log(1+arr[12*j2+d0]); e0.push(g0); m0 += g0; }
     m0 /= 12; for(d0=0; d0<12; d0++) e0[d0] -= m0;
     dragShape = e0;
-    var c = svg.querySelector('circle[data-y="'+j2+'"]'); if(c) c.setAttribute('r','7');
+    var c = svg.querySelector('circle[data-y="'+j2+'"]'); if(c) c.setAttribute('r',String(pd));
     if(svg.setPointerCapture){ try{ svg.setPointerCapture(ev.pointerId); }catch(e){} }
     ev.preventDefault();
   });
@@ -134,8 +137,8 @@ function renderSeriesChart(boxId, key, title, color){
       tip.style.display = 'block';
       tip.style.left = Math.max(4, Math.min(px+12, cr.width - tip.offsetWidth - 4))+'px';
       tip.style.top  = Math.max(4, Math.min(Y(rh)*(sr.height/H) + (sr.top-cr.top) - 16, cr.height - tip.offsetHeight - 4))+'px';
-      if(hoverI >= 0 && hoverI !== jh){ var cp = svg.querySelector('circle[data-y="'+hoverI+'"]'); if(cp) cp.setAttribute('r','5'); }
-      var ch = svg.querySelector('circle[data-y="'+jh+'"]'); if(ch) ch.setAttribute('r','6.5');
+      if(hoverI >= 0 && hoverI !== jh){ var cp = svg.querySelector('circle[data-y="'+hoverI+'"]'); if(cp) cp.setAttribute('r',String(pr)); }
+      var ch = svg.querySelector('circle[data-y="'+jh+'"]'); if(ch) ch.setAttribute('r',String(ph));
       hoverI = jh;
       return;
     }
@@ -156,7 +159,7 @@ function renderSeriesChart(boxId, key, title, color){
   });
   svg.addEventListener('pointerleave', function(){
     tip.style.display = 'none';
-    if(hoverI >= 0){ var cp = svg.querySelector('circle[data-y="'+hoverI+'"]'); if(cp) cp.setAttribute('r','5'); }
+    if(hoverI >= 0){ var cp = svg.querySelector('circle[data-y="'+hoverI+'"]'); if(cp) cp.setAttribute('r',String(pr)); }
     hoverI = -1;
   });
   var lastIdx = -1;
@@ -166,7 +169,7 @@ function renderSeriesChart(boxId, key, title, color){
     try{
       if(svg.hasPointerCapture && ev && ev.pointerId !== undefined && svg.hasPointerCapture(ev.pointerId)) svg.releasePointerCapture(ev.pointerId);
     }catch(e){}
-    var c = svg.querySelector('circle[data-y="'+lastIdx+'"]'); if(c) c.setAttribute('r','5');
+    var c = svg.querySelector('circle[data-y="'+lastIdx+'"]'); if(c) c.setAttribute('r',String(pr));
     var lv = $('live-'+key); if(lv) lv.textContent = 'kéo để chỉnh';
     // Trì hoãn vẽ lại khỏi chuỗi pointerup: tránh phá huỷ phần tử đang giữ pointer capture
     setTimeout(function(){ refresh(); }, 0);
@@ -182,7 +185,7 @@ function renderDebtRateChart(){
   if(!Number.isInteger(state.simYears)||state.simYears<1||state.simYears>100){
     box.innerHTML='<div class="hint">Sửa số năm mô phỏng ở Tab 1 để chỉnh lãi vay.</div>';box.__html=null;return;
   }
-  var n=state.simYears,W=1080,H=210,L=48,R=22,T=18,B=29;
+  var n=state.simYears,W=chartW(box,1080),H=210,L=48,R=22,T=18,B=29,pr=W<600?3:4.5,ph=pr+1.5; /* pr/ph = bán kính chấm thường/khi trỏ; khung hẹp chấm nhỏ hơn */
   var rates=Array.from({length:n},function(_,y){var v=debtFloatingRateAt(y*12);return finiteNumber(v)?v:8;});
   var top=Math.max(20,Math.ceil((Math.max.apply(null,rates)+4)/5)*5);
   function X(y){return L+y/Math.max(1,n-1)*(W-L-R);}
@@ -203,10 +206,11 @@ function renderDebtRateChart(){
     s+='<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="#e8edf3"/>'+
       '<text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#64748b">'+vnNumStr(val)+'%</text>';
   }
-  var labelStep=n<=8?1:n<=20?2:5;
+  var labelStep=n<=8?1:n<=20?2:5; /* khung hẹp (chartW): nhảy bước tới khi hai nhãn cách ≥ 46px; khung 1080 luôn đủ rộng → giữ như trước */
+  while((W-L-R)*labelStep/Math.max(1,n-1)<46&&labelStep*2<=n)labelStep=labelStep===1?2:labelStep===2?5:labelStep*2;
   for(var yr=0;yr<n;yr+=labelStep)s+='<text x="'+X(yr)+'" y="'+(H-7)+'" text-anchor="middle" font-size="10" fill="#64748b">năm '+yr+'</text>';
   s+='<path id="debtRatePath" d="'+stepPath()+'" fill="none" stroke="#dc2626" stroke-width="2.5"/>';
-  for(var i=0;i<n;i++)s+='<circle class="pt" data-y="'+i+'" cx="'+X(i).toFixed(1)+'" cy="'+Y(rates[i]).toFixed(1)+'" r="4.5" fill="'+((state.debtFloatingRates||[]).some(function(row){return row.fromY===i;})?'#dc2626':'#fca5a5')+'" stroke="#fff" stroke-width="1.3"/>';
+  for(var i=0;i<n;i++)s+='<circle class="pt" data-y="'+i+'" cx="'+X(i).toFixed(1)+'" cy="'+Y(rates[i]).toFixed(1)+'" r="'+pr+'" fill="'+((state.debtFloatingRates||[]).some(function(row){return row.fromY===i;})?'#dc2626':'#fca5a5')+'" stroke="#fff" stroke-width="1.3"/>';
   s+='</svg><div class="tt"></div></div>';
   if(box.__html===s)return;
   box.__html=s;box.innerHTML=s;
@@ -243,8 +247,8 @@ function renderDebtRateChart(){
     var p=point(ev);
     if(drag<0){
       var y=nearest(p.x);
-      if(hover>=0&&hover!==y){var old=svg.querySelector('circle[data-y="'+hover+'"]');if(old)old.setAttribute('r','4.5');}
-      var c=svg.querySelector('circle[data-y="'+y+'"]');if(c)c.setAttribute('r','6');hover=y;showTip(y,ev);return;
+      if(hover>=0&&hover!==y){var old=svg.querySelector('circle[data-y="'+hover+'"]');if(old)old.setAttribute('r',String(pr));}
+      var c=svg.querySelector('circle[data-y="'+y+'"]');if(c)c.setAttribute('r',String(ph));hover=y;showTip(y,ev);return;
     }
     var v=Math.round(Math.max(0,Math.min(100,(1-(p.y-T)/(H-T-B))*top))*10)/10;
     if(!changed&&drag+1<n&&!state.debtFloatingRates.some(function(r){return r.fromY===drag+1;}))
@@ -259,7 +263,7 @@ function renderDebtRateChart(){
     svg.querySelector('#debtRatePath').setAttribute('d',stepPath());
     $('debtRateLive').textContent='năm '+drag+': '+vnNumStr(v)+'%/năm';showTip(drag,ev);
   });
-  svg.addEventListener('pointerleave',function(){tip.style.display='none';if(hover>=0){var c=svg.querySelector('circle[data-y="'+hover+'"]');if(c)c.setAttribute('r','4.5');}hover=-1;});
+  svg.addEventListener('pointerleave',function(){tip.style.display='none';if(hover>=0){var c=svg.querySelector('circle[data-y="'+hover+'"]');if(c)c.setAttribute('r',String(pr));}hover=-1;});
   function end(ev){
     if(drag<0)return;
     var selected=drag;drag=-1;try{if(svg.hasPointerCapture&&svg.hasPointerCapture(ev.pointerId))svg.releasePointerCapture(ev.pointerId);}catch(e){}
