@@ -68,7 +68,19 @@ function renderInvestmentPlan(){
       else if(k.indexOf('weights_')===0)(r.allocation.weights||(r.allocation.weights={}))[k.slice(8)]=el.value===''?null:numVal(el);
       scheduleRefresh();
     };});
-    bindDel(row.querySelector('.del'),function(){if(!live()||(kind==='allocation'&&r.from===NOW))return;blurActiveIn(box);r[kind]=null;if(!r.income&&!r.allocation)lp.rows.splice(lp.rows.indexOf(r),1);refresh();});
+    /* Đợt 101 — hỏi trước khi xóa. Mốc là hàm bậc thang (lifeValueAt): xóa mốc thì mốc TRƯỚC kéo dài;
+       mốc đầu tiên (ngoài mốc neo phân bổ năm 0) bị xóa thì không còn thu nhập / phân bổ riêng ở đó. */
+    bindDel(row.querySelector('.del'),function(){if(!live()||(kind==='allocation'&&r.from===NOW))return;blurActiveIn(box);r[kind]=null;if(!r.income&&!r.allocation)lp.rows.splice(lp.rows.indexOf(r),1);refresh();},function(){
+      if(!live()||(kind==='allocation'&&r.from===NOW)||!r[kind])return null;
+      var year=Math.floor((r.from-NOW)/12),when=ymToStr(r.from),isInc=kind==='income',other=isInc?'allocation':'income';
+      var prev=lifeRows(lp).some(function(x){return x!==r&&x.from<r.from&&x[kind]!=null;});
+      var html='Xóa mốc '+(isInc?'thu nhập <b>':'phân bổ <b>')+esc(r[kind+'Label']||r.label||'không tên')+'</b> năm thứ '+year+' ('+when+')'+
+        (isInc?', '+fmtMoney(r.income.amount)+' đ/tháng (giá hiện tại)':', tỉ lệ đầu tư của giai đoạn này')+'. '+
+        (prev?'Từ mốc này về sau, mức của mốc trước được tính kéo dài tới mốc kế tiếp.'
+             :'Trước mốc kế tiếp sẽ không còn mốc thu nhập nào (thu nhập bằng 0).')+
+        (r[other]?' Mốc '+(isInc?'phân bổ':'thu nhập')+' cùng năm được giữ.':'');
+      return {title:isInc?'Xóa mốc thu nhập?':'Xóa mốc phân bổ?',html:html};
+    });
   });}
   refreshList('investmentList',h,wire);refreshList('allocationList',a,wire);
 }
@@ -91,10 +103,23 @@ $('syncAllocIncome').onclick=function(){
   if(!lifeRows(lp).some(function(r){return r.income!=null;})){
     appDialog({title:'Chưa có mốc thu nhập',html:'Hãy thêm ít nhất một mốc ở bảng <b>Thu nhập hằng tháng</b> trước khi đồng bộ.',okText:'Đã hiểu'});return;
   }
-  var res=syncLifeAllocations(lp);
+  /* Đợt 101 — chạy thử trên BẢN SAO để biết trước đồng bộ xóa mốc phân bổ nào. Chỉ khi có mốc bị XÓA
+     mới hỏi lại (bấm nhầm không mất dòng); chỉ thêm mốc thì làm luôn. Mốc thu nhập không bao giờ bị xóa. */
+  var copy=JSON.parse(JSON.stringify(lp)),res=syncLifeAllocations(copy);
   if(!res.added&&!res.removed){
     appDialog({title:'Đã đồng bộ',html:'Các mốc phân bổ đã khớp mốc thu nhập.',okText:'Đã hiểu'});return;
   }
+  if(res.removed){
+    var kept={};lifeRows(copy).forEach(function(r){if(r.allocation!=null)kept[r.from]=1;});
+    var gone=lifeRows(lp).filter(function(r){return r.allocation!=null&&!kept[r.from];});
+    appDialog({title:'Đồng bộ sẽ xóa '+gone.length+' mốc phân bổ?',
+      html:'Các mốc phân bổ không trùng mốc thu nhập sẽ bị xóa: '+gone.map(function(r){return '<b>'+esc(r.allocationLabel||r.label||'mốc năm thứ '+Math.floor((r.from-NOW)/12))+'</b>';}).join(', ')+
+        (res.added?'. Đồng bộ cũng thêm '+res.added+' mốc phân bổ còn thiếu.':'.')+' Mốc thu nhập không đổi.',
+      okText:'Đồng bộ',cancelText:'Huỷ',danger:true})
+    .then(function(ok){ if(!ok||state.lifePlan!==lp)return; syncLifeAllocations(lp); refresh(); });
+    return;
+  }
+  syncLifeAllocations(lp);
   refresh();
 };
 $('lifeReview').onchange=function(){if(state.lifePlan){state.lifePlan.reviewMonths=+this.value;scheduleRefresh();}};

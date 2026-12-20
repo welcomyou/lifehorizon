@@ -281,7 +281,7 @@ async function resetInvestmentDefaults(group){
   var plan=state,scenario=group==='scenarios';
   var ok=await appDialog({title:'Reset giá trị mặc định?',
     html:scenario?'Thay các đường lợi suất và lãi vay, kể cả điểm đã chỉnh.':'Chỉ đặt lại lãi suất, phí và chênh lệch mua–bán vàng.',
-    okText:'Đặt lại',cancelText:'Hủy'});
+    okText:'Đặt lại',cancelText:'Hủy',danger:true});
   if(!ok||plan!==state)return;
   if(scenario){
     ['seriesMeta','seriesSeeds','scenarioSeed','debtFloatingRates','debtRateGenerator'].forEach(function(k){

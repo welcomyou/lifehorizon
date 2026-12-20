@@ -59,10 +59,13 @@ function renderDebts(){
     box.querySelectorAll('.del').forEach(function(b){
       var d=list[+b.dataset.i];bindDel(b,function(){
         blurActiveIn(box);
-        appDialog({title:'Xóa khoản vay?',html:'Xóa <b>'+esc(d.label||'khoản vay')+'</b> khỏi mô phỏng.'+(d.plotId&&d.startMonth!=null?' Sau khi xóa, hãy đổi hình thức sở hữu BĐS hoặc liên kết khoản vay khác.':''),okText:'Xóa khoản vay',cancelText:'Giữ lại'}).then(function(ok){if(ok){var j=state.debts.indexOf(d);if(j>=0){
-          var linked=state.landPlots.find(function(p){return p.id===d.plotId&&d.startMonth!=null;});
-          if(linked)linked.acquisition='loan';
-          state.debts.splice(j,1);refresh();}}});
+        var j=state.debts.indexOf(d);if(j<0)return;
+        var linked=state.landPlots.find(function(p){return p.id===d.plotId&&d.startMonth!=null;});
+        if(linked)linked.acquisition='loan';
+        state.debts.splice(j,1);refresh();
+      },function(){
+        if(!d)return null;
+        return {title:'Xóa khoản vay?',html:'Xóa <b>'+esc(d.label||'khoản vay')+'</b> khỏi mô phỏng.'+(d.plotId&&d.startMonth!=null?' Sau khi xóa, hãy đổi hình thức sở hữu BĐS hoặc liên kết khoản vay khác.':''),okText:'Xóa khoản vay'};
       });
     });
   });

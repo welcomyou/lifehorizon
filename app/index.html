@@ -226,6 +226,8 @@
   .modal .mbtns button{border:none; border-radius:8px; padding:8px 16px; font-size:13px; font-weight:600; cursor:pointer;}
   .modal .mok{background:var(--blue); color:#fff;} .modal .mok:hover{background:#1d4ed8;}
   .modal .mcancel{background:#f1f5f9; color:var(--ink);} .modal .mcancel:hover{background:#e2e8f0;}
+  /* Đợt 101 — dialog xóa/mất dữ liệu (appDialog danger:true): nút OK màu đỏ, con trỏ mặc định nằm ở nút hủy */
+  .modal.danger .mok{background:#c62a2a;} .modal.danger .mok:hover{background:#a81f1f;}
   /* Đ30 — dialog rộng (Quản lý hồ sơ): chiếm tối đa màn hình ở cả hai chiều, tiêu đề/nút chốt cố định,
      thân cuộn riêng; bảng không còn tràn ngang như khi nhốt trong max-width 460px. */
   .modal.wide{max-width:880px; max-height:calc(100vh - 40px); display:flex; flex-direction:column;}
@@ -390,6 +392,8 @@
   #profileBar .hbtn.danger{background:rgba(220,38,38,.28); border-color:rgba(252,165,165,.55);}
   #profileBar .hbtn.danger:hover{background:rgba(220,38,38,.5);}
   #profileBar .hbtn:disabled{opacity:.45; cursor:not-allowed;}
+  /* Đợt 101 — nút меню Hồ sơ ẩn theo chế độ (bản web: ẩn Lưu, hiện Xuất/Nhập JSON) */
+  #profileActions [hidden]{display:none;}
   .plist .period input[disabled]{border:none; padding:6px 0; background:transparent; color:var(--muted); font-weight:600; cursor:default;}
   /* min-height giữ sẵn chỗ cho đúng một dòng trạng thái: có hay không có dòng "chưa lưu" thì
      header không đổi chiều cao, các phần khác không xê dịch (yêu cầu 04/10) */
@@ -553,7 +557,7 @@
   }
 </style>
 <link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
-<link rel="stylesheet" href="new2-ui/trail.css?v=13">
+<link rel="stylesheet" href="new2-ui/trail.css?v=15">
 </head>
 <body class="trail">
 
@@ -575,6 +579,9 @@
       <div>
         <button type="button" class="hbtn" id="prSave">Lưu</button>
         <button type="button" class="hbtn" id="prSaveAs">Lưu thành bản mới</button>
+        <!-- Bản web (không có dịch vụ hồ sơ): thay hai nút Lưu bằng Xuất / Nhập JSON — ui/profiles.js prRenderBar -->
+        <button type="button" class="hbtn" id="prExportBtn" hidden>Xuất JSON (tải về máy)</button>
+        <button type="button" class="hbtn" id="prImportBtn" hidden>Nhập JSON</button>
         <button type="button" class="hbtn" id="prManage">Quản lý</button>
       </div>
     </details>
@@ -595,9 +602,11 @@
   <select id="navTabsSelect" aria-label="Chọn tab"></select>
 </nav>
 <div class="stepper">
-  <button id="backStep" aria-label="Mục trước">←</button>
+  <!-- Mũi tên trước/sau vẽ bằng CSS (new2-ui/trail.css .stepper button::before) — ký tự ← → của font
+       hệ thống trên điện thoại lệch nhau; nút chỉ có aria-label, không có chữ -->
+  <button id="backStep" aria-label="Mục trước"></button>
   <div id="stepPicker"></div>
-  <button id="nextStep" aria-label="Mục tiếp theo">→</button>
+  <button id="nextStep" aria-label="Mục tiếp theo"></button>
 </div>
 
 <main>
@@ -1010,7 +1019,8 @@
   <select id="helpPicker" aria-label="Mục hướng dẫn"></select>
   <div id="guideTabs" role="tablist" aria-label="Mục hướng dẫn"></div>
   <article id="guide-t1" hidden>
-    <p>Chọn tên hồ sơ ở đầu trang. Mở <b>Hồ sơ</b> để chọn <b>Lưu</b>, <b>Lưu thành bản mới</b> hoặc <b>Quản lý</b>. Trên điện thoại, chạm tên mục trên banner để chọn mục khác.</p>
+    <p>Chọn tên hồ sơ ở đầu trang, rồi mở <b>Hồ sơ</b> để <b>Lưu</b>, <b>Lưu thành bản mới</b> hoặc <b>Quản lý</b>. Khi dùng bản trên mạng, chẳng hạn trên điện thoại, không có thư mục hồ sơ trên máy: dữ liệu tự lưu trong trình duyệt. Mở <b>Hồ sơ</b> rồi chọn <b>Xuất JSON</b> để tải file về máy, hoặc <b>Nhập JSON</b> để nạp lại file đã có.</p>
+    <p>Mỗi dòng nhập được có nút × ở cuối dòng để xóa. Ứng dụng luôn hỏi lại trước khi xóa. Trên điện thoại, chạm tên mục ở thanh phía trên để sang mục khác.</p>
     <h3>Bạn muốn lập kế hoạch đến năm bao nhiêu tuổi?</h3>
     <p>Ở đây bạn chọn người làm mốc tính tuổi và khoảng thời gian muốn xem tài chính gia đình, từ hôm nay đến khi nghỉ hưu hoặc xa hơn.</p>
     <p><b>Thông tin cá nhân.</b> Nhập tên, năm sinh và giới tính của người trụ cột trong gia đình, thường là bạn. Tuổi trên các biểu đồ được tính theo người này.</p>
@@ -1042,7 +1052,7 @@
     <aside>Ví dụ vay mới từ 07/2027 trong 10 năm, lãi cố định 2 năm đầu. Nhập thời hạn 120 tháng, chọn “Cố định → Thả nổi” và nhập 24 tháng cố định. Kỳ trả đầu vào 08/2027. Với khoản vay đang trả, chỉ nhập số tháng còn lại. Nhập 0 tháng cố định nếu đã thả nổi.</aside>
   </article>
   <article id="guide-t4" hidden>
-    <p>Trên điện thoại, nhấn × ở góc trên bên phải của mốc cần xóa, cùng hàng với “Năm thứ”.</p>
+    <p>Trên điện thoại, nhấn × ở góc trên bên phải của mốc cần xóa, cùng hàng với “Năm thứ”. Ứng dụng hỏi lại trước khi xóa.</p>
     <h3>Gia đình cần bao nhiêu tiền mỗi tháng và khi nào cần chi lớn?</h3>
     <p>Tab này giúp bạn lập lịch chi từ nay đến cuối kế hoạch. Tách các khoản tăng theo giá cả, khoản giữ nguyên mỗi tháng và khoản chỉ chi một lần.</p>
     <aside><b>Một mốc có hiệu lực từ tháng nào?</b> Nếu bắt đầu vào 07/2026, mốc năm thứ 2 áp dụng từ 07/2028 và tiếp tục mỗi tháng đến mốc kế tiếp của cùng nhóm. Nếu không có mốc mới, mức đó áp dụng đến cuối kế hoạch. Mỗi mốc ghi tổng mới của nhóm.</aside>
@@ -1075,7 +1085,7 @@
     <p>Xem bảng gia đình để biết khi nào từng người bắt đầu nhận. Nút tính rút BHXH một lần giúp xem giá trị của phương án nhận một khoản. Tránh cộng đồng thời hai quyền lợi cho cùng thời gian đóng.</p>
   </article>
   <article id="guide-t5" hidden>
-    <p>Trên điện thoại, nhấn × ở góc trên bên phải của mốc cần xóa, cùng hàng với “Năm thứ”.</p>
+    <p>Trên điện thoại, nhấn × ở góc trên bên phải của mốc cần xóa, cùng hàng với “Năm thứ”. Ứng dụng hỏi lại trước khi xóa.</p>
     <h3>Gia đình kiếm được bao nhiêu và muốn chia tiền đầu tư ra sao?</h3>
     <p>Tab này có hai lịch riêng. Lịch thu nhập cho biết mỗi tháng gia đình nhận bao nhiêu tiền. Lịch phân bổ cho biết bạn muốn giữ bao nhiêu tiền dự phòng và đầu tư phần còn lại thế nào.</p>
     <h3>Thu nhập hằng tháng</h3>
@@ -1090,7 +1100,7 @@
     <p><b>Năm 7, còn 3 năm đến nghỉ hưu.</b> Thử tăng tiền dự phòng và tiết kiệm để giảm khả năng phải bán cổ phiếu ngay khi nghỉ việc.</p>
     <p><b>Năm 10, bắt đầu nghỉ hưu.</b> So lương hưu với tiền chi mỗi tháng. Thử dự phòng 12 tháng và xem ở Tab 7 số lần phải bán tài sản để chi. Mỗi mốc phân bổ có hiệu lực đến khi có mốc mới.</p>
     <p><b>Xem xét cân bằng mỗi.</b> Có thể bắt đầu với 12 tháng để hạn chế giao dịch. Thử 6 tháng nếu muốn kiểm tra tỷ trọng thường xuyên hơn. So số lần mua bán và phí ở Tab 7. Tiền dư vẫn có thể đầu tư mỗi tháng và mốc phân bổ mới được xét ngay.</p>
-    <p><b>Đồng bộ theo thu nhập</b> thêm mốc phân bổ trùng mốc thu nhập và xóa các mốc riêng ngoài năm 0. Nếu muốn đổi cách đầu tư trước khi nghỉ việc, hãy giữ hai lịch riêng.</p>
+    <p><b>Đồng bộ theo thu nhập</b> thêm mốc phân bổ trùng mốc thu nhập và xóa các mốc riêng ngoài năm 0 (có hỏi lại trước khi xóa). Nếu muốn đổi cách đầu tư trước khi nghỉ việc, hãy giữ hai lịch riêng.</p>
     <h3>Sự kiện thu lớn</h3>
     <p class="trail-guide">Nhập “Năm thứ” để xem cột “Tháng/năm” tự cập nhật. Ví dụ, bắt đầu 07/2026 và nhập 2 thì khoản thu phát sinh cuối tháng 07/2028.</p>
     <p>Bấm <b>＋ Sự kiện thu</b>, nhập năm thứ, tên và số tiền theo giá hôm nay. Ví dụ nhận thưởng một lần sau 2 năm, nhập 2 và 50 triệu. Với lạm phát 5%, ứng dụng cộng khoảng 55,1 triệu vào cuối tháng tương ứng. Tiền bán nhà đã được tính ở Tab 2.</p>
@@ -1215,15 +1225,15 @@
 <script src="core/profiles.js"></script>
 <script src="state/defaults.js?v=20261219-9"></script>
 <script src="state/persist.js?v=20261219-8"></script>
-<script src="ui/common.js?v=20261220-11"></script>
-<script src="ui/setup.js?v=20261219-10"></script>
-<script src="ui/debt.js?v=20261216-24"></script>
-<script src="ui/bhxh.js?v=20261219-31"></script>
-<script src="ui/investment.js?v=20261220-10"></script>
-<script src="ui/strategy.js?v=20261218-29"></script>
+<script src="ui/common.js?v=20261220-12"></script>
+<script src="ui/setup.js?v=20261220-1"></script>
+<script src="ui/debt.js?v=20261220-1"></script>
+<script src="ui/bhxh.js?v=20261220-1"></script>
+<script src="ui/investment.js?v=20261220-11"></script>
+<script src="ui/strategy.js?v=20261220-1"></script>
 <script src="ui/results.js?v=20261220-34"></script>
 <script src="ui/compare.js?v=20261219-46"></script>
-<script src="ui/profiles.js?v=20261216-23"></script>
+<script src="ui/profiles.js?v=20261220-1"></script>
 <script src="new2-ui/trail.js?v=10"></script>
 <script src="ui/app.js?v=20261219-11"></script>
 <script>

@@ -30,9 +30,11 @@ var prSavedFlashUntil = 0, prSavedFlashTimer = null;
 /* ===== Gọi API của app/server.js — fetch tương đối; lỗi trả Error (status, conflict) ===== */
 function prApi(method, path, body){
   if(typeof fetch !== 'function') return Promise.reject(new Error('Trình duyệt không có fetch'));
+  var headers = {'Accept':'application/json'};   /* đợt 101 — nói trước app chỉ nhận JSON */
+  if(body !== undefined) headers['Content-Type'] = 'application/json';
   return fetch(path, {
     method: method,
-    headers: body !== undefined ? {'Content-Type':'application/json'} : undefined,
+    headers: headers,
     body: body !== undefined ? String(body) : undefined
   }).then(function(r){
     return r.text().then(function(t){
@@ -41,9 +43,19 @@ function prApi(method, path, body){
         var err = new Error((o && o.error) || ('Lỗi ' + r.status + ' từ dịch vụ hồ sơ'));
         err.status = r.status; err.conflict = o && o.conflict; throw err;
       }
-      return o || {};
+      /* Đợt 101 — 200 nhưng thân KHÔNG phải JSON = không phải dịch vụ hồ sơ. Bản web trên Cloudflare Pages
+         trả index.html (200) cho mọi đường dẫn lạ, kể cả /api/*: trả về {} (như trước) khiến app tưởng
+         "có dịch vụ, thư mục trống" → bấm Lưu bị "Lỗi 405". Ném lỗi để nơi gọi rơi về chế độ offline. */
+      if(!o || typeof o !== 'object'){
+        var es = new Error('Máy chủ không có dịch vụ hồ sơ.'); es.notService = true; throw es;
+      }
+      return o;
     });
   });
+}
+/* Đợt 101 — chỉ coi là "có dịch vụ hồ sơ" khi /api/profiles trả ĐÚNG DẠNG {dir, profiles:[…]}. */
+function prServiceList(r){
+  return r && Array.isArray(r.profiles) ? { dir:r.dir, list:r.profiles } : null;
 }
 function prTime(iso){
   if(!iso) return '—';
@@ -182,15 +194,17 @@ function prRestoreDraft(){
 function prRefreshList(){
   if(!prService) return Promise.resolve();
   return prApi('GET','/api/profiles').then(function(r){
-    prService = { dir:r.dir || prService.dir };
-    prList = r.profiles || [];
+    var svc = prServiceList(r);
+    if(!svc) return Promise.reject(new Error('Danh sách hồ sơ không đúng dạng'));
+    prService = { dir:svc.dir || prService.dir };
+    prList = svc.list;
     prRenderBar();
   }).catch(function(){ /* giữ danh sách cũ */ });
 }
 function prRenderBar(){
   var sel = $('profileSelect'), st = $('profileStatus');
   if(!sel || !st) return;
-  var h = '<option value="">' + (prList.length ? '— chọn hồ sơ để mở —' : '— chưa có hồ sơ —') + '</option>';
+  var h = '<option value="">' + (prList.length ? '— chọn hồ sơ để mở —' : (prService ? '— chưa có hồ sơ —' : '— bản lưu trong trình duyệt —')) + '</option>';
   prList.forEach(function(e){
     h += '<option value="'+esc(e.file)+'">'+esc(e.name || e.file)+(e.ok?'':' (lỗi đọc)')+'</option>';
   });
@@ -200,11 +214,16 @@ function prRenderBar(){
   /* Lưu/Lưu thành bản mới cần dịch vụ ghi file — bản web (Cloudflare Pages) không có nên khóa;
      Quản lý vẫn mở được ở chế độ offline để Nhập/Xuất JSON (dialog có nhánh riêng). */
   ['prSave','prSaveAs'].forEach(function(id){ var b=$(id); if(b)b.disabled = !prService; });
+  /* Đợt 101 — bản web: hai nút Lưu không làm được gì nên KHÔNG hiện (khóa mờ chỉ gây bối rối); thay bằng
+     đúng hai việc làm được trên web — tải bản đang mở về máy và nạp lại từ file. */
+  var onWeb = !prService;
+  ['prSave','prSaveAs'].forEach(function(id){ var b=$(id); if(b)b.hidden = onWeb; });
+  ['prExportBtn','prImportBtn'].forEach(function(id){ var b=$(id); if(b)b.hidden = !onWeb; });
 
   /* Thanh nằm TRÊN NỀN XANH header (đợt 10): chỉ dùng màu sáng — .ps-saved/.ps-dirty/.ps-err */
   var html = '';
   if(!prService){
-    html = '<span class="ps-saved">Tự lưu trong trình duyệt.</span> Vào <b>Quản lý</b> để sao lưu hoặc chuyển máy.' +
+    html = '<span class="ps-saved">Tự lưu trong trình duyệt.</span> Mở <b>Hồ sơ</b> để xuất file JSON sao lưu hoặc chuyển máy.' +
       (prOfflineImported ? ' Đã nhập hồ sơ <b>'+esc(prOfflineImported)+'</b> từ file vào phiên làm việc.' : '');
   } else {
     if(prLastSaveError) html += '<span class="ps-err">⚠ Không lưu được: '+esc(prLastSaveError)+'</span> · ';
@@ -230,7 +249,13 @@ function prRenderBar(){
   var fb = $('prFirstSave'); if(fb) fb.onclick = function(){ prDialogSaveAs(); };
   var dc = $('prDiscard'); if(dc) dc.onclick = function(){ prDiscardChanges(); };
   var rd = $('prDraftRestore'); if(rd) rd.onclick = function(){ prRestoreDraft(); };
-  var dd = $('prDraftDrop'); if(dd) dd.onclick = function(){ prDeleteDraftQuiet(); prRenderBar(); };
+  /* Đợt 101 — gỡ bản nháp là vứt phần việc dở chỉ còn trong nháp → hỏi lại trước khi gỡ */
+  var dd = $('prDraftDrop'); if(dd) dd.onclick = function(){
+    var banner = prDraftBanner; if(!banner) return;
+    appDialog({title:'Gỡ bản nháp?', html:'Bản nháp tự lưu lúc <b>'+prTime(banner.savedAt)+'</b> sẽ bị xóa. Dữ liệu đang hiển thị không đổi.',
+      okText:'Gỡ bản nháp', cancelText:'Giữ lại', danger:true})
+    .then(function(ok){ if(ok){ prDeleteDraftQuiet(); prRenderBar(); } });
+  };
 }
 /* Hủy thay đổi chưa lưu: nạp lại file hồ sơ (đường chính thức ngoài prOpenByFile — không qua
    prGuardDirty vì mục đích CHÍNH LÀ bỏ thay đổi). Xóa luôn bản nháp để banner "phục hồi nháp"
@@ -239,7 +264,7 @@ function prDiscardChanges(){
   if(!prOpen || !prService) return;
   appDialog({title:'Bỏ thay đổi chưa lưu?',
     html:'Toàn bộ thay đổi từ lần lưu cuối của <b>'+esc(prOpen.name)+'</b> sẽ bị bỏ — quay về đúng bản đang có trong file hồ sơ.',
-    okText:'Bỏ thay đổi', cancelText:'Ở lại'})
+    okText:'Bỏ thay đổi', cancelText:'Ở lại', danger:true})
   .then(function(ok){
     if(!ok) return;
     prApi('GET','/api/profiles/file/'+encodeURIComponent(prOpen.file)).then(function(p){
@@ -423,7 +448,7 @@ function prGuardDirty(then){
   .then(function(save){
     if(save && prOpen){ prDoSave().then(function(ok){ if(ok) then(); }); return; }
     if(save){ then(); return; }
-    appDialog({title:'Bỏ thay đổi?', html:'Bỏ toàn bộ thay đổi chưa lưu và chuyển luôn?', okText:'Bỏ thay đổi, chuyển luôn', cancelText:'Ở lại'})
+    appDialog({title:'Bỏ thay đổi?', html:'Bỏ toàn bộ thay đổi chưa lưu và chuyển luôn?', okText:'Bỏ thay đổi, chuyển luôn', cancelText:'Ở lại', danger:true})
     .then(function(discard){ if(discard) then(); });
   });
 }
@@ -523,7 +548,7 @@ function prManageClone(file){
 function prDeleteByFile(file, then){
   var isOpen = prOpen && prOpen.file === file;
   var extra = isOpen ? '<div class="hint" style="margin-top:6px">Dữ liệu đang hiển thị vẫn còn trong trình duyệt — chỉ file hồ sơ bị xóa.</div>' : '';
-  appDialog({title:'Xóa hồ sơ?', html:'<b>'+esc(file)+'</b> sẽ chuyển vào thư mục <code>_trash</code> (đổi tên đủ ngày giờ để khôi phục khi cần).'+extra, okText:'Xóa', cancelText:'Huỷ'})
+  appDialog({title:'Xóa hồ sơ?', html:'<b>'+esc(file)+'</b> sẽ chuyển vào thư mục <code>_trash</code> (đổi tên đủ ngày giờ để khôi phục khi cần).'+extra, okText:'Xóa', cancelText:'Huỷ', danger:true})
   .then(function(ok){
     if(!ok) return;
     prApi('DELETE','/api/profiles/file/'+encodeURIComponent(file))
@@ -635,6 +660,9 @@ function profileBarInit(){
   var bSave = $('prSave'); if(bSave) bSave.onclick = function(){ prDoSave(); };
   var bSaveAs = $('prSaveAs'); if(bSaveAs) bSaveAs.onclick = function(){ prDialogSaveAs(); };
   var bMng = $('prManage'); if(bMng) bMng.onclick = function(){ prManage(); };
+  /* Đợt 101 — hai việc làm được trên bản web (không có dịch vụ hồ sơ): tải bản đang mở / nạp file */
+  var bExp = $('prExportBtn'); if(bExp) bExp.onclick = function(){ prExport(); };
+  var bImp = $('prImportBtn'); if(bImp) bImp.onclick = function(){ $('prFile').click(); };
   var file = $('prFile'); if(file) file.onchange = function(){ prImportFile(file); };
   /* Chỉ chặn rời trang khi đang mở HỒ SƠ FILE còn thay đổi chưa lưu vào file. Bản web không có
      hồ sơ file — dữ liệu tự lưu localStorage sau mỗi thay đổi nên refresh/tắt tab không mất gì;
@@ -643,9 +671,14 @@ function profileBarInit(){
     if(prOpen && prDirty()){ ev.preventDefault(); ev.returnValue = ''; }
   });
   prRenderBar();
+  /* Đợt 101 — chỉ bật chế độ dịch vụ hồ sơ khi câu trả lời ĐÚNG DẠNG. Bản web tĩnh trả trang HTML 200
+     cho /api/profiles (và PUT bị 405): trước đây bị nhận là "có dịch vụ, thư mục trống" → người dùng
+     điện thoại không lưu được hồ sơ. Sai dạng / không phải JSON → catch → offline (tự lưu trình duyệt). */
   prApi('GET','/api/profiles').then(function(r){
-    prService = { dir:r.dir };
-    prList = r.profiles || [];
+    var svc = prServiceList(r);
+    if(!svc) return Promise.reject(new Error('Danh sách hồ sơ không đúng dạng'));
+    prService = { dir:svc.dir };
+    prList = svc.list;
     var meta = getOpenProfileMeta();
     /* Đợt 88 — ghép hồ sơ theo cặp nguyên tử state+openId trong bản lưu (persist.js): savedOpenId
        là nơi tin cậy vì đi CÙNG state; meta "đang mở" là con trỏ rời rạc, tab khác có thể ghi lệch

@@ -155,32 +155,35 @@ function stateSig(s){
 /* ---- DOM & danh sách dùng chung (bổ sung B4 — chuyển từ inline script) ---- */
 function $(id){ return document.getElementById(id); }
 /* ================= Dialog thông báo của app — KHÔNG dùng alert/confirm mặc định trình duyệt =================
-   appDialog({title, html, okText, cancelText}) → Promise: true = bấm OK/Enter · false = bấm Huỷ/Esc/bấm ngoài.
-   Không truyền cancelText = dialog chỉ có 1 nút OK (dùng thay cho alert). */
+   appDialog({title, html, okText, cancelText, danger}) → Promise: true = bấm OK/Enter · false = bấm Huỷ/Esc/bấm ngoài.
+   Không truyền cancelText = dialog chỉ có 1 nút OK (dùng thay cho alert).
+   danger:true (đợt 101) cho thao tác MẤT DỮ LIỆU (xóa dòng, xóa hồ sơ, đặt lại): mặc định an toàn — trọng số
+   về nút huỷ, Enter ở đâu cũng là GIỮ LẠI trừ khi con trỏ đang đứng trên nút OK, nút OK màu đỏ. */
 function appDialog(opt){
   opt = opt || {};
   return new Promise(function(resolve){
     var mask = $('appModal'), tt = $('amTitle'), bb = $('amBody'), btns = $('amBtns');
     var box = mask.querySelector('.modal');
     if(box) box.classList.toggle('wide', !!opt.wide); // dialog rộng (Quản lý hồ sơ) — co theo màn hình, thân cuộn riêng
+    if(box) box.classList.toggle('danger', !!opt.danger);
     if(box && opt.cls) box.classList.add(opt.cls);    // đợt 80 — class riêng cho popup (vd .lsum: cao giới hạn có cuộn)
     tt.textContent = opt.title || 'Thông báo';
     bb.innerHTML = opt.html || '';
     btns.innerHTML = '';
-    function done(v){ mask.classList.remove('show'); if(box){ box.classList.remove('wide'); if(opt.cls) box.classList.remove(opt.cls); } document.removeEventListener('keydown', onKey, true); resolve(v); }
+    function done(v){ mask.classList.remove('show'); if(box){ box.classList.remove('wide'); box.classList.remove('danger'); if(opt.cls) box.classList.remove(opt.cls); } document.removeEventListener('keydown', onKey, true); resolve(v); }
     function mk(txt, cls, val){
       var b = document.createElement('button'); b.className = cls; b.textContent = txt;
       b.onclick = function(){ done(val); }; btns.appendChild(b); return b;
     }
-    if(opt.cancelText) mk(opt.cancelText, 'mcancel', false);
+    var cancelB = opt.cancelText ? mk(opt.cancelText, 'mcancel', false) : null;
     var okB = mk(opt.okText || 'OK', 'mok', true);
     function onKey(e){
       if(e.key === 'Escape'){ e.preventDefault(); done(false); }
-      else if(e.key === 'Enter'){ e.preventDefault(); done(true); }
+      else if(e.key === 'Enter'){ e.preventDefault(); done(opt.danger ? document.activeElement === okB : true); }
     }
     mask.onclick = function(ev){ if(ev.target === mask) done(false); }; // bấm vùng nền mờ = huỷ
     mask.classList.add('show');
-    try{ okB.focus(); }catch(e){}
+    try{ (opt.danger && cancelB ? cancelB : okB).focus(); }catch(e){}
     document.addEventListener('keydown', onKey, true);
   });
 }
@@ -228,20 +231,36 @@ function blurActiveIn(box){
   if(a&&box.contains(a)&&a.blur){try{a.blur();}catch(e){}}
 }
 /* R03/R04 — nút ✕ kích hoạt theo DANH TÍNH đối tượng được đóng lại lúc gắn handler (act), không theo
-   data-i có thể cũ sau khi một change sắp xếp lại danh sách (đổi năm rồi xóa không còn nhầm dòng khác).
+   data-i có thể cũ sau khi một change sắp xếp lại danh sách (đổi năm rồi xóa không nhầm dòng khác).
    Hoạt động bằng: chuột trái qua pointerdown (redraw giữa mousedown/mouseup không nuốt được), bàn
    phím Enter/Space qua click tự nhiên của button; click phát ngay sau pointerdown do chính nút này
    gây ra bị delGuard chặn để không xóa hai lần; chuột phải/giữa không xóa (pointerdown lọc button 0,
-   và trình duyệt không phát click cho chuột phải). */
+   và trình duyệt không phát click cho chuột phải).
+   Đợt 101 — "bấm ✕ phải hỏi kỹ lại" (người dùng bấm nhầm mất dòng): LUÔN hỏi xác nhận trước khi chạy
+   act. ask = hàm trả {title, html, okText?} mô tả đúng dòng sắp xóa, đọc từ state NGAY LÚC BẤM; thiếu
+   ask thì hỏi câu chung; ask trả null = không hỏi (chỉ dùng cho dòng neo — act tự mở dialog giải thích).
+   act chạy SAU khi đồng ý: mọi handler xóa theo danh tính đối tượng nên vẫn đúng dòng dù danh sách đã
+   vẽ lại trong lúc hộp thoại mở (mở hộp thoại làm ô đang nhập mất focus → change → refresh). */
 var delGuard=0;
-function bindDel(b, act){
+function confirmDelete(b, ask, act){
+  var q = typeof ask === 'function' ? ask() : ask;
+  if(q === null){ act(); return; }
+  q = q || {title:'Xóa dòng này?', html:'Dòng này sẽ bị xóa khỏi kế hoạch. Thao tác không hoàn tác được.'};
+  appDialog({title:q.title, html:q.html, okText:q.okText || 'Xóa', cancelText:'Giữ lại', danger:true})
+    .then(function(ok){
+      if(ok){ act(); return; }
+      if(b && b.isConnected){ try{ b.focus(); }catch(e){} }   /* giữ lại → trả con trỏ về nút ✕ (người dùng bàn phím) */
+    });
+}
+function bindDel(b, act, ask){
+  var run = function(){ confirmDelete(b, ask, act); };
   b.addEventListener('pointerdown', function(ev){
     if(ev.button !== 0) return;
     ev.preventDefault();
     delGuard = Date.now();
-    act();
+    run();
   });
-  b.addEventListener('click', function(){ if(Date.now() - delGuard < 400) return; act(); });
+  b.addEventListener('click', function(){ if(Date.now() - delGuard < 400) return; run(); });
 }
 
 /* R02 — gieo giá trị tốt ban đầu cho mọi ô tiền từ chính giá trị đã render (= state) */

@@ -83,17 +83,15 @@ function renderPersonMeta(){
       });
       var del=box.querySelector('[data-f="delPerson"]');
       if(del)bindDel(del,function(){
-        appDialog({title:'Xóa người khỏi gia đình?',html:'Xóa <b>'+esc(personLabel(p,pi))+'</b> — mất toàn bộ giai đoạn đóng BHXH và lương hưu của người này; mô phỏng tiếp theo chỉ còn các người còn lại. Thao tác không hoàn tác được.',okText:'Xóa người',cancelText:'Giữ lại'})
-          .then(function(ok){
-            if(!ok)return;
-            var idx=state.extraPeople.indexOf(p);
-            if(idx<0)return;
-            state.extraPeople.splice(idx,1);
-            if(state.activePerson===idx+1)state.activePerson=0;
-            else if(state.activePerson>idx+1)state.activePerson--;
-            writePensionInputs();
-            refresh();
-          });
+        var idx=state.extraPeople.indexOf(p);
+        if(idx<0)return;
+        state.extraPeople.splice(idx,1);
+        if(state.activePerson===idx+1)state.activePerson=0;
+        else if(state.activePerson>idx+1)state.activePerson--;
+        writePensionInputs();
+        refresh();
+      },function(){
+        return {title:'Xóa người khỏi gia đình?',html:'Xóa <b>'+esc(personLabel(p,pi))+'</b> — mất toàn bộ giai đoạn đóng BHXH và lương hưu của người này; mô phỏng tiếp theo chỉ còn các người còn lại. Thao tác không hoàn tác được.',okText:'Xóa người'};
       });
     };
   }
@@ -240,6 +238,11 @@ function renderPensionDetails(){   /* giữ tên gọi cũ — giờ vẽ chi ti
         blurActiveIn(box);
         var idx = P.indexOf(p);
         if(idx >= 0){ P.splice(idx, 1); applyAutoPensionFor(person); refresh(); }
+      }, function(){
+        if(!p) return null;
+        var type = (TYPES[p.type]||{}).label || '';
+        return {title:'Xóa giai đoạn đóng BHXH?', html:'Xóa giai đoạn <b>'+esc(ymToVN(p.from)+' – '+(p.to && String(p.to).length ? ymToVN(p.to) : 'nghỉ hưu'))+'</b>'+
+          (type ? ' ('+esc(type)+')' : '')+' của <b>'+esc(label)+'</b>. Tổng tháng đóng và mức hưu tự tính của người này sẽ được tính lại.'};
       });
     });
     box.querySelectorAll('.handle').forEach(function(h){

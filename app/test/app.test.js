@@ -6,3 +6,4 @@ require('./compare.test');
 require('./debt.test');
 require('./review29.test');
 require('./newui.test');
+require('./uiconfirm.test');

@@ -250,21 +250,26 @@ function renderPlots(){
           if(state.landPlots.indexOf(p)<0)return;
           var x=(p.expenses||[])[+b.dataset.ei];if(!x)return;
           p.expenses.splice(p.expenses.indexOf(x),1);refresh();
+        }, function(){
+          if(!p)return null;
+          var x=(p.expenses||[])[+b.dataset.ei];if(!x)return null;
+          return {title:'Xóa hạng mục chi phí?',html:'Xóa <b>'+esc(x.label||'hạng mục không tên')+'</b> năm '+
+            (finiteNumber(x.y)?x.y:'(chưa nhập)')+' của BĐS <b>'+esc(p.label||'không tên')+'</b>, '+fmtMoney(x.amount||0)+' đ (giá hiện tại).'};
         });
         return;
       }
+      var loans=[];   /* các khoản vay gắn BĐS — tính lại lúc bấm (ask) và dùng tiếp khi đồng ý (act) */
       bindDel(b, function(){
-        blurActiveIn(box);
-        var loans=state.debts.filter(function(d){return d.plotId===p.id;});
+        var idx=state.landPlots.indexOf(p);
+        if(idx<0)return;
+        if(loans.length&&$('removePlotLoans').checked)state.debts=state.debts.filter(function(d){return loans.indexOf(d)<0;});
+        else loans.forEach(function(d){d.plotId=null;});
+        state.landPlots.splice(idx,1);refresh();
+      }, function(){
+        loans=state.debts.filter(function(d){return d.plotId===p.id;});
         var msg='Xóa <b>'+esc(p.label||'BĐS không tên')+'</b> cùng tiền thuê và các chi phí liên quan.';
         if(loans.length)msg+='<p>Khoản vay liên kết: '+loans.map(function(d){return esc(d.label);}).join(', ')+'. Mặc định giữ khoản vay và bỏ liên kết.</p><label class="pchk remove-plot-loans"><input type="checkbox" id="removePlotLoans"> Xóa cả khoản vay liên kết</label>';
-        appDialog({title:'Xóa bất động sản?',html:msg,okText:'Xóa bất động sản',cancelText:'Giữ lại'}).then(function(ok){
-          var idx=state.landPlots.indexOf(p);
-          if(!ok||idx<0)return;
-          if(loans.length&&$('removePlotLoans').checked)state.debts=state.debts.filter(function(d){return loans.indexOf(d)<0;});
-          else loans.forEach(function(d){d.plotId=null;});
-          state.landPlots.splice(idx,1);refresh();
-        });
+        return {title:'Xóa bất động sản?',html:msg,okText:'Xóa bất động sản'};
       });
     });
   });
@@ -319,6 +324,15 @@ function renderMilestoneBox(boxId, getList, anchorLock){
         if(anchorLock && ms.y === 0){ appDialog({title:'Mức chi hiện tại',html:'Giữ mốc năm 0; có thể nhập mức chi bằng 0.',okText:'Đã hiểu'}); return; }
         var arr = getList(), idx = arr.indexOf(ms);
         if(idx >= 0){ arr.splice(idx, 1); refresh(); }
+      }, function(){
+        if(!ms || (anchorLock && ms.y === 0)) return null;   /* mốc neo năm 0: không hỏi, act tự giải thích */
+        var what = anchorLock ? 'mốc chi' : 'khoản cố định';
+        /* Mốc là hàm bậc thang (monthlyLevel/fixedLevel): xóa mốc thì mốc TRƯỚC kéo dài; mốc đầu tiên bị xóa thì về 0 */
+        var earlier = getList().some(function(m){ return m !== ms && m.y < ms.y; });
+        return {title:'Xóa '+what+'?', html:'Xóa <b>'+esc(ms.label || what+' không tên')+'</b> năm thứ '+ms.y+
+          ' (từ '+ymToStr(NOW+12*ms.y)+'), '+fmtMoney(ms.monthly)+' đ/tháng'+(anchorLock?' theo giá hiện tại':'')+'. '+
+          (earlier ? 'Từ mốc này về sau, mức của mốc trước được tính kéo dài tới mốc kế tiếp.'
+                   : 'Trước mốc kế tiếp sẽ không còn '+what+' này (bằng 0).')};
       });
     });
   });
@@ -358,6 +372,10 @@ function renderEvents(kind, boxId){
         blurActiveIn(box);
         var idx = state.events.indexOf(ev0);
         if(idx >= 0){ state.events.splice(idx, 1); refresh(); }
+      }, function(){
+        if(!ev0) return null;
+        return {title:isExpense?'Xóa sự kiện chi?':'Xóa sự kiện thu?', html:'Xóa <b>'+esc(ev0.label||'sự kiện không tên')+'</b> năm thứ '+
+          ev0.y+' ('+ymToStr(NOW+Math.round(ev0.y*12))+'), '+fmtMoney(ev0.amount)+' đ (giá hiện tại).'};
       });
     });
   });
