@@ -106,7 +106,7 @@ test('fund: a later bond purchase keeps its own 12-month fee period',()=>{
 test('fund: runSim waits for bond maturity when MMF can cover known bills',()=>{
   let c=fresh(2);c.state.assets.mmf=100e6;c.state.milestones[0].monthly=1e6; // như test pension không hưu
   const sim=c.runSim(false);
-  near(sim.tpRedemptionFees,0);
+  near(sim.tpRedemptionFees,19e6/0.999*0.001); // 12–23 months: PIT only
   near(sim.months.at(-1).total,100e6-24e6-sim.tpRedemptionFees,.01);
   c.state.assets.tp=100e6;c.state.milestones[0].monthly=1e6;
   const sim2=c.runSim(false); // TP ban đầu là gói cũ — không phí khi rút
@@ -240,7 +240,7 @@ test('v8 expenses: bán khẩn cấp cũng dừng chi duy tu và gỡ khỏi d�
   assert.ok(sim.months[0].ledger.propertyProceeds>0);
   near(sim.months[11].strategy.futureBills,0);
   near(sim.months[23].plotExp,0);
-  near(sim.months.at(-1).total,964e6);              // 1 tỷ − 36 tháng chi sống 1tr
+  near(sim.months.at(-1).total,964e6-sim.tpRedemptionFees);              // 1 tỷ − 36 tháng chi sống 1tr
 });
 test('savings-only: đường 100% tiết kiệm không trả chi duy tu BĐS',()=>{
   let c=fresh(2);c.state.landPlots=[plot({total:1e9,sellable:false,expenses:[{y:2026,amount:1e8}]})];
@@ -249,24 +249,24 @@ test('savings-only: đường 100% tiết kiệm không trả chi duy tu BĐS',(
   near(alt.nav.at(-1),1e9);             // đối chứng 100% tiết kiệm: đầu kỳ 1 tỷ, cuối kỳ nguyên 1 tỷ
 });
 test('liquid: thanh khoản trừ phí bán quỹ cổ phiếu, NAV giữ giá trị gộp',()=>{
-  let c=fresh(1),s=c.state;s.assets.cp=1e8;s.rates.cpSellFee=2;
+  let c=fresh(1),s=c.state;s.assets.cp=1e8;s.fundAge={cp:4};
   let m=c.runSim(false).months[0];
-  near(m.liquid,98e6);
+  near(m.liquid,98.4e6);
   near(m.cp,1e8);
   near(m.total,1e8);
   near(m.ledger.error,0,.005);
 });
 test('liquid: TP còn trong kỳ miễn phí rút được quy về giá trị rút ròng',()=>{
-  let c=fresh(1),s=c.state;s.rates.tpEarlyFee=2;wage(c,10e6);invest(c,{tp:100});
+  let c=fresh(1),s=c.state;wage(c,10e6);invest(c,{tp:100});
   let m=c.runSim(false).months[0];
   near(m.tp,10e6);
-  near(m.liquid,9.8e6);
+  near(m.liquid,9.89e6);
 });
 /* Đợt 97 — stripPlotForecast chỉ được gỡ khoản chi ĐÃ nằm trong dự báo (plotExpenseAt đã lọc sẵn
    chi sau lịch bán); bán khẩn cấp gỡ đúng phần giữa tháng bán và lịch bán, không đụng chi khác. */
 test('v8 expenses: chi hết hiệu lực của BĐS bán đúng lịch không xóa nhầm chi BĐS khác cùng tháng',()=>{
   const build=(withExpired)=>{
-    let c=fresh(3),s=c.state;s.rates.tpEarlyFee=2;s.rates.tpMinMonths=24;
+    let c=fresh(3),s=c.state;
     s.landPlots=[plot({id:'sold',total:1e9,saleYear:2026,expenses:withExpired?[{y:2027,amount:1e8}]:[]}),
                  plot({id:'kept',total:5e8,sellable:false,expenses:[{y:2027,amount:1e8}]})];
     assert.equal(c.validateErrors().length,0);
@@ -324,7 +324,7 @@ test('v8 migrate v7: yield %/năm → VND/tháng, giá bán tuyệt đối → g
   near(sim.months.at(-1).cp,1.21e9+24*5e6);                      // tiền bán + 24 tháng tiền thuê 5 triệu đều vào cp
 });
 test('risk sale rule uses unit-price peaks: the near-peak asset funds both spending and the future reserve',()=>{let c=fresh(2);c.state.goldChi=10;c.state.assets.cp=100e6;c.state.series.cp[0]=-.1;c.state.series.cp[12]=-.05;event(c,'chi',90e6);event(c,'chi',10e6,1);let s=c.runSim(false);near(s.months[0].gold,10e6);near(s.months[0].cp,90e6);near(s.months[0].drawn.gold,90e6);near(s.months[12].gold,0);near(s.months[12].cp,85.5e6);});
-test('withdrawals: MMF then fee-free overweight asset before breaking a savings term',()=>{let c=fresh(1);Object.assign(c.state.assets,{mmf:10e6,tk:10e6,tp:10e6,cp:100e6});c.state.goldChi=10;event(c,'chi',35e6);let m=c.runSim(false).months[0],d=m.drawn;near(d.mmf,10e6);near(d.cp,25e6);assert.equal(d.tk,undefined);assert.equal(d.tp,undefined);assert.equal(d.gold,undefined);near(m.ledger.savingsForfeited,0);});
+test('withdrawals: MMF then fee-free overweight asset before breaking a savings term',()=>{let c=fresh(1);c.setNow(2026*12+6);Object.assign(c.state.assets,{mmf:10e6,tk:10e6,tp:10e6,cp:100e6});c.state.goldChi=10;event(c,'chi',35e6);let m=c.runSim(false).months[0],d=m.drawn;near(d.mmf,10e6);near(d.cp,25e6);assert.equal(d.tk,undefined);assert.equal(d.tp,undefined);assert.equal(d.gold,undefined);near(m.ledger.savingsForfeited,0);});
 /* Nguồn MMF được theo dõi theo lô: chi khoản vào trước, đầu tư khoản vào sau. Bán nạp ròng
    chỉ trở thành nguồn chi khi khoản đó thực sự được rút; bán đổi sang tài sản khác không là nạp. */
 test('nguồn MMF: dùng hết số dư ban đầu rồi mới chi khoản quỹ trái phiếu đã bán nạp',()=>{
@@ -359,7 +359,7 @@ test('nguồn gián tiếp: xoay tỷ trọng target qua MMF không tính là b�
   near(m.tk,125e6);near(m.cp,125e6);near(m.mmf,0);
 });
 test('nguồn gián tiếp: bán trực tiếp bù chi giữ đúng tài sản bị bán, phần MMF đầu tiên giữ Quỹ MMF',()=>{
-  let c=fresh(1);Object.assign(c.state.assets,{mmf:10e6,tk:10e6,tp:10e6,cp:100e6});c.state.goldChi=10;
+  let c=fresh(1);c.setNow(2026*12+6);Object.assign(c.state.assets,{mmf:10e6,tk:10e6,tp:10e6,cp:100e6});c.state.goldChi=10;
   event(c,'chi',35e6);
   const m=c.runSim(false).months[0];
   near(m.effDrawn.mmf,10e6);near(m.effDrawn.cp,25e6);
@@ -522,7 +522,47 @@ test('migration converts legacy followInfl income phase to growth = infl (đợt
 test('BHXH summary does not mutate saved inputs or invalidate risk signature',()=>{let c=context(),before=JSON.stringify(c.state);c.bhxhSummary();assert.equal(JSON.stringify(c.state),before);});
 test('pension month 0 rejected instead of silently becoming January',()=>{let c=fresh(1);c.state.pensionSimple.startMonth=0;assert.ok(c.validateErrors().length);assert.throws(()=>c.runSim(true));});
 test('pension starts at selected end-month, then grows on anniversary',()=>{let c=fresh(2);c.state.pensionSimple={amount:10e6,startYear:2026,startMonth:9,growth:10};let m=c.runSim(true).months;near(m[7].total,0);near(m[8].total,10e6);near(m[19].total,120e6);near(m[20].total,131e6);});
-test('default state ships with no pre-filled income phase',()=>{let c=context();/* F16: mảng tạo trong vm context khác realm Node — so cấu trúc, không deepEqual prototype */assert.ok(Array.isArray(c.state.incomePeriods));assert.strictEqual(c.state.incomePeriods.length,0);assert.strictEqual(JSON.stringify(c.state.incomePeriods),'[]');});
+test('sample income stops in the start month of the year eight years before retirement and the loan uses generated rates',()=>{
+  const c=context(),start=2026*12+11;
+  c.setNow(start);
+  c.state=c.createSampleState(start);
+  const s=c.state, retirement=c.retireAgeMonths(s.birthYear,s.gender);
+  const sim=c.runSim(true), purchase=sim.months[1], firstPayment=sim.months[2];
+  const stopWorking=2044*12+11-start;
+  assert.deepEqual(Array.from(s.milestones,m=>[m.y,m.monthly]),[[0,10e6],[10,20e6],[12,25e6],[17,35e6],[18,18e6]]);
+  assert.equal(s.debtFloatingRates.length,s.simYears);
+  assert.ok(new Set(s.debtFloatingRates.map(m=>m.rate)).size>1);
+  assert.equal(c.bhxhSummary().months,466);
+  assert.equal(s.periods[2].growth,0);
+  assert.equal(sim.months[0].salary,20e6);
+  assert.equal(sim.months[stopWorking-1].salary,20e6);
+  assert.equal(sim.months[stopWorking].salary,0);
+  assert.equal(sim.months[retirement-start-1].pension,0);
+  assert.equal(sim.months[retirement-start].salary,0);
+  assert.ok(sim.months[retirement-start].pension>0);
+  assert.ok(purchase.propertyPurchase>800e6);
+  assert.equal(purchase.loanDraw,500e6);
+  assert.equal(purchase.debtPaid,0);
+  near(firstPayment.debtPaid,c.debtPayment(500e6,8,120));
+  near(firstPayment.debtInterest,500e6*8/1200);
+  near(firstPayment.debtPaid,firstPayment.debtInterest+firstPayment.debtPrincipal);
+  near(firstPayment.ledger.plannedOut,firstPayment.expense+firstPayment.debtPaid);
+  const firstFloatingPayment=sim.months[14], rate=s.debtFloatingRates[1].rate;
+  near(firstFloatingPayment.debtInterest,sim.months[13].debt*rate/1200);
+  assert.equal(c.migrateState({schemaVersion:12}).debts.length,0);
+});
+test('an income milestone after retirement adds to pension with anniversary increases',()=>{
+  const c=fresh(3),s=c.state;
+  c.setNow(2026*12+11);
+  s.lifePlan=c.newLifePlan(c.NOW);
+  s.pensionSimple={amount:6e6,startYear:2027,startMonth:1,growth:10,amountBasis:'baseMonth'};
+  s.lifePlan.rows.push({id:'part-time',from:c.NOW+12,label:'Làm bán thời gian',
+    income:{amount:4e6,growth:0,anchor:c.NOW+12},allocation:null});
+  const months=c.runSim(true).months;
+  near(months[1].pension,6e6);
+  near(months[12].ledger.externalIn,10e6);
+  near(months[13].ledger.externalIn,10.6e6);
+});
 test('pension projection mirrors sim formula for manually entered pension',()=>{
   let c=fresh(2);c.state.infl=0;c.state.pensionSimple={amount:10e6,startYear:2026,startMonth:9,growth:10};
   let before=JSON.stringify(c.state),p=c.pensionProjection();
@@ -1036,7 +1076,8 @@ test('C1: cấu hình mới — CPI 5, tăng hưu 8, ô tiền mang nghĩa giá 
   let c=context();
   assert.equal(c.state.infl,5);
   assert.equal(c.state.pensionSimple.growth,8);
-  assert.equal(c.state.pensionSimple.amountSource,'manual');
+  assert.equal(c.state.pensionSimple.amountSource,'fromPeriods');
+  assert.equal(c.defaultState.pensionSimple.amountSource,'manual');
   assert.equal(c.state.pensionSimple.amountBasis,'baseMonth');
   assert.ok(/id="infl"\s+value="5"/.test(html));          // HTML tĩnh cùng mặc định mới
   assert.ok(/id="psGrowth"\s+value="8"/.test(html));

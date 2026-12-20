@@ -100,6 +100,14 @@ function renderCharts(src, width, months) {
     s.series = Object.keys(saved).reduce((o, k) => Object.assign(o, { [k]: Array.from({ length: months }, (_, i) => saved[k][i % saved[k].length]) }), {});
     s.simYears = months / 12;
   }
+  // Freeze the original fee assumptions for the historical SVG fingerprint only.
+  c.openFund = (initial, annual, key) => {
+    if(key==='tp')return new c.FundBook(initial,annual,2,12);
+    // Equity was a single floating-point balance in the original chart fixture.
+    const b=new c.FundBook(initial,0,0,12);
+    b.deposit=function(x){this.lots=[{principal:this.value()+x,age:12}];};
+    return b;
+  };
   const sim = c.runSim(true);
   c.drawMainChart(sim);
   c.drawAllocChart(sim);

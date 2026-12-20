@@ -16,7 +16,7 @@ function renderDebts(){
       '<div class="debt-top"><label>Tên khoản vay<input data-f="label" data-i="'+i+'" value="'+esc(d.label||'')+'" placeholder="Ví dụ: vay mua nhà"></label><button class="del" data-i="'+i+'" aria-label="Xóa khoản vay '+(i+1)+'">✕</button></div>'+
       '<div class="debt-grid">'+
       '<label>Thời điểm<select data-f="timing" data-i="'+i+'"><option value="existing"'+(!future?' selected':'')+'>Dư nợ hiện tại</option><option value="future"'+(future?' selected':'')+'>Vay mới trong tương lai</option></select></label>'+
-      (future?'<label>Tháng/năm giải ngân<input data-f="startMonth" data-i="'+i+'" value="'+debtDateInput(d.startMonth)+'" placeholder="mm/yyyy" title="Kỳ trả đầu ở tháng kế tiếp"></label>':'')+
+      (future?'<label>Tháng/năm giải ngân<input class="numeric-value" data-f="startMonth" data-i="'+i+'" value="'+debtDateInput(d.startMonth)+'" placeholder="mm/yyyy" title="Kỳ trả đầu ở tháng kế tiếp"></label>':'')+
       '<label>'+(future?'Số tiền sẽ vay':'Dư nợ hiện tại')+' (đ)<input class="money" inputmode="numeric" data-f="amount" data-i="'+i+'" value="'+fmtMoney(d.amount||0)+'"></label>'+
       '<label>'+(future?'Thời hạn trả (tháng)':'Số tháng còn trả')+'<input class="num" inputmode="numeric" data-f="termMonths" data-i="'+i+'" value="'+vnNumStr(d.termMonths)+'"></label>'+
       '<label>Cách tính lãi<select data-f="rateMode" data-i="'+i+'"><option value="fixed"'+(!floating?' selected':'')+'>Cố định</option><option value="fixed-floating"'+(floating?' selected':'')+'>Cố định → Thả nổi</option></select></label>'+
@@ -76,7 +76,7 @@ function renderDebts(){
   renderDebtSchedule();
 }
 function renderDebtSchedule(){
-  var list=activeDebts();$('debtScheduleCard').hidden=!list.length;
+  var list=activeDebts();
   var h='';
   list.forEach(function(d){
     if(!finiteNumber(d.amount)||!finiteNumber(d.termMonths)||d.termMonths<1||!finiteNumber(d.rate))return;
@@ -87,7 +87,7 @@ function renderDebtSchedule(){
       :' · thả nổi từ kỳ đầu theo Tab 6';
     h+='<div class="hint" style="margin:6px 0;"><b>'+esc(d.label||'Khoản vay')+'</b>: '+ymToStr(first)+'–'+ymToStr(end)+' · khoảng '+fmtTr(due)+'/tháng'+change+'</div>';
   });
-  $('debtSchedule').innerHTML=h||'<div class="hint">Kiểm tra dữ liệu khoản vay ở Tab 2.</div>';
+  $('debtSchedule').innerHTML=h||'<div class="hint">'+(list.length?'Kiểm tra dữ liệu khoản vay ở Tab 2.':'Chưa có khoản vay đang được tính.')+'</div>';
 }
 $('addDebt').onclick=function(){
   state.debts.push({id:'debt-'+Date.now()+'-'+Math.random().toString(36).slice(2),label:'Khoản vay '+(state.debts.length+1),startMonth:null,amount:100000000,termMonths:60,rateMode:'fixed',rate:8,introMonths:0,floatingSpread:0,plotId:null});

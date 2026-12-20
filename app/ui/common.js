@@ -3,7 +3,7 @@
    (moneyParse → moneyEditValue → focusGood), định dạng số/tiền (fmt*), esc.
    KHÔNG có lệnh nào chạy lúc nạp (an toàn cho Node VM); mọi hàm chỉ đụng DOM khi được gọi. */
 var TYPES = {
-  dn:{label:'DN', color:'#2563eb'}, nn:{label:'NN/Sự nghiệp', color:'#059669'},
+  dn:{label:'Doanh nghiệp', color:'#2563eb'}, nn:{label:'NN/Sự nghiệp', color:'#059669'},
   tn:{label:'Tự nguyện', color:'#d97706'}, none:{label:'Nghỉ', color:'#94a3b8'}
 };
 

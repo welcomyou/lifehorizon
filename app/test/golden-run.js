@@ -45,6 +45,7 @@ function buildContext() {
     { id: 'land-a', label: 'Đất vườn', ownYear: null, area: 100, total: 2500000000, sellable: true, saleYear: 2032, salePrice: null, rent: true, rentVnd: 2083333, rentGrowth: 2, expenses: [{ y: 2029, label: 'Làm hàng rào', amount: 80000000 }] },
     { id: 'land-b', label: 'Nhà cho thuê', ownYear: 2030, area: 0, total: 3000000000, sellable: false, saleYear: null, salePrice: null, rent: true, rentVnd: 15000000, rentFromYear: 2033, rentGrowth: 3, expenses: [] },
   ];
+  s.debts = [];
   s.rates = { mmf: 4.5, tk: 6.5, tp: 6 };
   s.incomePeriods = [
     { fromY: 2026, toY: 2035, amount: 30000000, growth: 5 },

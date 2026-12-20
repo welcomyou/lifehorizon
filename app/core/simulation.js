@@ -101,7 +101,28 @@ function FundBook(initial,rateAnnual,earlyFeePct,minMonths){
   this.lots=[];this.fees=0;
   if(initial>0)this.lots.push({principal:initial,age:this.minAge});
 }
-FundBook.prototype.tick=function(){var r=this.monthly;this.lots.forEach(function(l){l.principal*=r;l.age++;});};
+// Fixed planning assumptions for open funds. PIT applies to gross redemption proceeds.
+function openFund(initial,annual,key,age){
+  var book=new FundBook(initial,annual,0,key==='tp'?12:24);
+  book.month=-1;
+  if(book.lots.length)book.lots[0].age=(age??24)-1;
+  book.rateAt=function(months){
+    var fee=key==='tp'?(months<12?0.01:0):(months<12?0.015:months<24?0.005:0);
+    var tax=months>=24&&NOW+this.month>=2026*12+6?0:0.001;
+    return fee+tax;
+  };
+  return book;
+}
+FundBook.prototype.rateAt=function(age){return age>=this.minAge?0:this.earlyFee;};
+FundBook.prototype.net=function(gross){
+  var cash=0;
+  for(var i=0;i<this.lots.length&&gross>0;i++){
+    var lot=this.lots[i],take=Math.min(gross,lot.principal);
+    cash+=take*(1-this.rateAt(lot.age));gross-=take;
+  }
+  return cash;
+};
+FundBook.prototype.tick=function(factor){var r=factor===undefined?this.monthly:factor;if(this.month!==undefined)this.month++;this.lots.forEach(function(l){l.principal*=r;l.age++;});};
 FundBook.prototype.value=function(){return this.lots.reduce(function(s,l){return s+l.principal;},0);};
 FundBook.prototype.deposit=function(x){
   if(x<=1e-7)return;
@@ -110,12 +131,12 @@ FundBook.prototype.deposit=function(x){
   if(fresh)fresh.principal+=x;else this.lots.push({principal:x,age:0});
 };
 FundBook.prototype.withdraw=function(need){
-  var got=0,fee=0,self=this;
+  var got=0,fee=0;
   this.lots.sort(function(a,b){return b.age-a.age;});
   for(var i=0;i<this.lots.length&&need>1e-7;i++){
-    var l=this.lots[i],free=l.age>=this.minAge;
-    var take=Math.min(l.principal,free?need:need/(1-self.earlyFee));
-    var f=free?0:take*self.earlyFee;
+    var l=this.lots[i],rate=this.rateAt(l.age);
+    var take=Math.min(l.principal,need/(1-rate));
+    var f=take*rate;
     l.principal-=take;fee+=f;got+=take-f;need-=take-f;
   }
   this.lots=this.lots.filter(function(l){return l.principal>1e-7;});
@@ -149,9 +170,9 @@ function runSim(withBhxh,opt){
   var trendFrom=opt.capitalForecast?count-trendMonths(count):0;
   SERIES_KEYS.forEach(function(k){if(!series[k]||series[k].length!==count||series[k].some(function(r){return !finiteNumber(r)||r<=-1;}))throw new Error('Chuỗi '+k+' không đủ tháng hoặc có lợi suất không hợp lệ.');});
   var summary=bhxhSummary(),a={mmf:state.assets.mmf,cp:state.assets.cp};
-  var tp=new FundBook(state.assets.tp,state.rates.tp,
-    state.rates.tpEarlyFee===undefined?2:state.rates.tpEarlyFee,
-    state.rates.tpMinMonths===undefined?12:state.rates.tpMinMonths);
+  var ages=state.fundAge||{};
+  var tp=openFund(state.assets.tp,state.rates.tp,'tp',ages.tp);
+  var equity=openFund(a.cp,0,'cp',ages.cp);
   var savings=new SavingsBook(state.assets.tk,state.rates.tk,12); // initial balance starts a fresh 12-month term
   var chi=state.goldChi,ask=state.goldPrice,cpIdx=1,cpPeak=1,goldPeak=ask;
   /* Mỗi BĐS có chuỗi giá RIÊNG bắt đầu tick từ tháng sở hữu (ownIdx): BĐS nhận sau không nằm
@@ -246,7 +267,8 @@ function runSim(withBhxh,opt){
     var mmfGrowth=Math.pow(1+state.rates.mmf/100,1/12);
     a.mmf*=mmfGrowth;mmfLots.forEach(function(lot){lot.amount*=mmfGrowth;});
     tp.tick();
-    savings.tick();a.cp*=1+series.cp[mi];cpIdx*=1+series.cp[mi];ask*=1+series.gold[mi];
+    savings.tick();equity.tick(1+series.cp[mi]);a.cp=equity.value();
+    cpIdx*=1+series.cp[mi];ask*=1+series.gold[mi];
     purchases.forEach(function(p){
       p.purchaseBook.tick();
       if(p.own!==mi)return;
@@ -300,8 +322,9 @@ function runSim(withBhxh,opt){
       if(k==='tk'){var w=savings.withdraw(amount);got=w.got;lost=w.lost;tkLost+=lost;}
       else if(k==='tp'){var t=tp.withdraw(amount);got=t.got;lost=t.fee;tpFee+=t.fee;}
       else if(k==='gold'){var g=goldSell(amount,chi,goldBid(ask));chi-=g.chi;got=g.got;}
-      else if(k==='cp'){var rate=(state.rates.cpSellFee||0)/100,gross=Math.min(a.cp,amount/(1-rate));
-        a.cp-=gross;lost=gross*rate;cpFee+=lost;got=gross-lost;}
+      else if(k==='cp'){
+        var sale=equity.withdraw(amount);got=sale.got;lost=sale.fee;cpFee+=lost;a.cp=equity.value();
+      }
       else {got=Math.min(a[k],amount);a[k]-=got;}
       a.mmf+=got;addMmfLot(k,got,reason==='Bù phần chi còn thiếu'?'direct':'strategy',mi);
       if(got>1e-7){trades.push({side:'sell',asset:k,amount:got,reason:reason,cost:lost});
@@ -322,16 +345,8 @@ function runSim(withBhxh,opt){
         });
         return cashTk;
       }
-      if(k==='tp'){
-        var leftTp=excess,cashTp=0;
-        tp.lots.slice().sort(function(a,b){return b.age-a.age;}).forEach(function(l){
-          if(leftTp<=1e-7)return;
-          var take=Math.min(l.principal,leftTp);
-          cashTp+=take*(l.age>=tp.minAge?1:1-tp.earlyFee);leftTp-=take;
-        });
-        return cashTp;
-      }
-      if(k==='cp')return excess*(1-(state.rates.cpSellFee||0)/100);
+      if(k==='tp')return tp.net(excess);
+      if(k==='cp')return equity.net(excess);
       return excess;
     }
     // Quote an order without changing any lot. Rebalancing uses the quote before committing
@@ -391,8 +406,8 @@ function runSim(withBhxh,opt){
     var buying=purchases.filter(function(p){return p.own===mi;});
     var equityDue=buying.reduce(function(sum,p){return sum+equityNeeded(p);},0);
     function purchaseCash(){
-      var cash=ordinary+a.mmf+savings.principal()+a.cp*(1-(state.rates.cpSellFee||0)/100)+chi*goldBid(ask);
-      tp.lots.forEach(function(l){cash+=l.principal*(l.age>=tp.minAge?1:1-tp.earlyFee);});
+      var cash=ordinary+a.mmf+savings.principal()+equity.net(Infinity)+chi*goldBid(ask);
+      cash+=tp.net(Infinity);
       return cash;
     }
     function shortWithinTwelveMonths(){
@@ -521,7 +536,8 @@ function runSim(withBhxh,opt){
       priorSold:trades.filter(function(t){return t.side==='sell';}).map(function(t){return t.asset;}),
       previewSale:saleQuote,freeSaleValue:function(k){
         if(k==='tk')return savings.lots.reduce(function(s,l){return s+(l.age===0?l.principal:0);},0);
-        if(k==='tp')return tp.lots.reduce(function(s,l){return s+(l.age>=tp.minAge?l.principal:0);},0);
+        if(k==='cp')return equity.lots.reduce(function(s,l){return s+(equity.rateAt(l.age)===0?l.principal:0);},0);
+        if(k==='tp')return tp.lots.reduce(function(s,l){return s+(tp.rateAt(l.age)===0?l.principal:0);},0);
         return values()[k];
       },goldAsk:ask,goldBid:goldBid(ask),
       sellValue:function(k,excess,reason){return sellToCash(k,cashForAssetValue(k,excess),reason);},
@@ -536,7 +552,7 @@ function runSim(withBhxh,opt){
         if(k==='tk')savings.deposit(amount);
         else if(k==='tp')tp.deposit(amount);
         else if(k==='gold'){var g=goldBuy(amount,ask);chi+=g.chi;used=g.chi*ask;goldLeft+=g.leftover;cost=g.chi*(ask-goldBid(ask));goldCost+=cost;}
-        else if(k==='cp'){cost=amount*(state.rates.cpBuyFee||0)/100;cpFee+=cost;a.cp+=amount-cost;}
+        else if(k==='cp'){equity.deposit(amount);a.cp=equity.value();}
         else a[k]+=amount;
         a.mmf-=used;takeMmfLots(used,true);bought[k]+=used;
         if(used>1e-7)trades.push({side:'buy',asset:k,amount:used,reason:reason,cost:cost});
@@ -570,8 +586,8 @@ function runSim(withBhxh,opt){
     }
     /* Thanh khoản = giá trị rút RÒNG: TK chỉ đếm gốc (lãi chưa kỳ hạn rút là mất), TP trừ phí rút
        sớm các lô còn trẻ, CP trừ phí bán; NAV (total) giữ giá trị gộp riêng — phí không bị trừ hai lần. */
-    var tpNet=tp.lots.reduce(function(s,l){return s+l.principal*(l.age>=tp.minAge?1:1-tp.earlyFee);},0);
-    var cpNet=a.cp*(1-(state.rates.cpSellFee||0)/100);
+    var tpNet=tp.net(Infinity);
+    var cpNet=equity.net(Infinity);
     var tkValue=savings.value()+purchaseSavings('value'),tkPrincipal=savings.principal()+purchaseSavings('principal');
     var snap={mi:mi,year:year,month:m%12+1,age:year-state.birthYear,mmf:a.mmf,tk:tkValue,tkPrincipal:tkPrincipal,tkAccrued:tkValue-tkPrincipal,tp:tp.value(),cp:a.cp,gold:chi*goldBid(ask),chi:chi,goldAsk:ask,goldBid:goldBid(ask),land:landValue(),area:plots.reduce(function(v,p){return v+(ownsPlot(p,mi)?p.area:0);},0),total:ending,debt:remainingDebt,netWorth:ending-remainingDebt,liquid:a.mmf+tkPrincipal+tpNet+cpNet+chi*goldBid(ask),real:ending/priceFactor,short:shortage,drawn:drawn,expense:expense,
       /* F15/U02 — phân tách dòng thu và lệnh đầu tư của tháng để dán nhãn nguồn chi và đối chiếu */
@@ -669,10 +685,10 @@ function validateState(plan){
   number(state.rates.mmf,'Lãi MMF','t6',0,100,false);number(state.rates.tk,'Lãi tiết kiệm','t6',0,100,false);number(state.rates.tp,'Lãi quỹ trái phiếu','t6',0,100,false);
   if(state.rates.tkShort!==undefined)number(state.rates.tkShort,'Lãi tiết kiệm 1–5 tháng','t6',0,100,false);
   if(state.rates.tkMedium!==undefined)number(state.rates.tkMedium,'Lãi tiết kiệm 6–11 tháng','t6',0,100,false);
-  if(state.rates.cpBuyFee!==undefined)number(state.rates.cpBuyFee,'Phí mua quỹ cổ phiếu/ETF','t6',0,10,false);
-  if(state.rates.cpSellFee!==undefined)number(state.rates.cpSellFee,'Phí bán quỹ cổ phiếu/ETF','t6',0,10,false);
-  if(state.rates.tpEarlyFee!==undefined)number(state.rates.tpEarlyFee,'Phí rút quỹ trái phiếu trước hạn','t6',0,10,false);
-  if(state.rates.tpMinMonths!==undefined)number(state.rates.tpMinMonths,'Số tháng giữ quỹ trái phiếu để miễn phí rút','t6',1,120,true);
+  ['tp','cp'].forEach(function(key){
+    if(state.assets[key]>0&&state.fundAge&&state.fundAge[key]!==undefined)
+      number(state.fundAge[key],'Số tháng giữ quỹ '+(key==='tp'?'trái phiếu':'cổ phiếu'),'t2',0,1200,true);
+  });
   var floatingYears={};
   if(!Array.isArray(state.debtFloatingRates)||!state.debtFloatingRates.length)add('error','t6','Kịch bản lãi vay thả nổi cần mốc năm 0.');
   else state.debtFloatingRates.forEach(function(row){

@@ -1,8 +1,6 @@
-// Sinh icon PWA (PNG) thuần Node cho LifeHorizon — không cần thư viện ngoài.
-// Thiết kế: nền gradient xanh dương (thương hiệu header app) + đường biểu đồ
-// đi lên màu trắng/xanh lá + cột quý phía dưới.
+// Sinh icon PWA từ biểu trưng trên header LifeHorizon, không cần thư viện ngoài.
 import { deflateSync } from 'node:zlib';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -44,87 +42,51 @@ function encodePNG(width, height, rgba) {
   ]);
 }
 
-// ---- vẽ ----
-const lerp = (a, b, k) => a + (b - a) * k;
+// peaks.svg dùng các tam giác với lệnh M và Z, các cặp còn lại là đỉnh.
+const svg = readFileSync(resolve(root, 'app/new2-ui/peaks.svg'), 'utf8');
+const [, , viewWidth, viewHeight] = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
+const peaks = Array.from(svg.matchAll(/<path fill="#([\da-f]{6})" d="M([\d ]+)Z"\s*\/>/gi), ([, fill, path]) => {
+  const [ax, ay, bx, by, cx, cy] = path.trim().split(/\s+/).map(Number);
+  return { color: Buffer.from(fill, 'hex'), ax, ay, bx, by, cx, cy };
+});
+if (!peaks.length || peaks.length !== (svg.match(/<path\b/g) || []).length) {
+  throw new Error('Không đọc được biểu trưng tam giác trong peaks.svg');
+}
+
+function side(ax, ay, bx, by, x, y) {
+  return (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+}
+
+function contains(peak, x, y) {
+  const { ax, ay, bx, by, cx, cy } = peak;
+  const ab = side(ax, ay, bx, by, x, y);
+  const bc = side(bx, by, cx, cy, x, y);
+  const ca = side(cx, cy, ax, ay, x, y);
+  return (ab >= 0 && bc >= 0 && ca >= 0) || (ab <= 0 && bc <= 0 && ca <= 0);
+}
 
 function makeIcon(size, { maskable = false } = {}) {
-  const px = Buffer.alloc(size * size * 4);
-  const put = (x, y, r, g, b, a = 255) => {
-    const i = (y * size + x) * 4;
-    const pa = px[i + 3] / 255, na = a / 255;
-    const oa = na + pa * (1 - na);
-    if (oa === 0) return;
-    px[i] = (r * na + px[i] * pa * (1 - na)) / oa;
-    px[i + 1] = (g * na + px[i + 1] * pa * (1 - na)) / oa;
-    px[i + 2] = (b * na + px[i + 2] * pa * (1 - na)) / oa;
-    px[i + 3] = oa * 255;
-  };
-  const disc = (cx, cy, rad, col, AA = 1.5) => {
-    for (let y = Math.max(0, cy - rad - 2) | 0; y < Math.min(size, cy + rad + 2); y++)
-      for (let x = Math.max(0, cx - rad - 2) | 0; x < Math.min(size, cx + rad + 2); x++) {
-        const d = Math.hypot(x - cx, y - cy);
-        if (d <= rad - AA) put(x, y, ...col);
-        else if (d <= rad + AA) put(x, y, ...col);
+  const rgba = Buffer.alloc(size * size * 4);
+  const background = [8, 63, 65]; // #083f41, nền header
+  const scale = size * (maskable ? 0.6 : 0.76) / viewWidth;
+  const left = (size - scale * viewWidth) / 2;
+  const top = (size - scale * viewHeight) / 2;
+  const samples = [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const index = (y * size + x) * 4;
+      const rgb = [0, 0, 0];
+      for (const [dx, dy] of samples) {
+        const sx = (x + dx - left) / scale;
+        const sy = (y + dy - top) / scale;
+        const color = peaks.findLast(peak => contains(peak, sx, sy))?.color || background;
+        for (let c = 0; c < 3; c++) rgb[c] += color[c];
       }
-  };
-  const line = (x0, y0, x1, y1, w, col) => {
-    const steps = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) * 2));
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      disc(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, w / 2, col);
+      for (let c = 0; c < 3; c++) rgba[index + c] = Math.round(rgb[c] / samples.length);
+      rgba[index + 3] = 255;
     }
-  };
-
-  const S = size;
-  const pad = maskable ? 0.16 : 0.075; // vùng an toàn maskable
-  const x0 = S * pad, x1 = S * (1 - pad);
-  const y0 = S * pad, y1 = S * (1 - pad);
-  const rad = Math.round(S * (maskable ? 0 : 0.19));
-
-  // nền gradient dọc #1e3a8a → #2563eb (như header app), bo góc nếu không maskable
-  const c0 = [30, 58, 138], c1 = [37, 99, 235];
-  const inside = (x, y) => {
-    if (maskable) return true;
-    const dx = Math.min(x, S - 1 - x), dy = Math.min(y, S - 1 - y);
-    const cd = Math.hypot(Math.max(rad - dx, 0), Math.max(rad - dy, 0));
-    return cd <= rad + 1;
-  };
-  for (let y = 0; y < S; y++) {
-    const k = y / S;
-    const r = Math.round(lerp(c0[0], c1[0], k));
-    const g = Math.round(lerp(c0[1], c1[1], k));
-    const b = Math.round(lerp(c0[2], c1[2], k));
-    for (let x = 0; x < S; x++) if (inside(x, y)) put(x, y, r, g, b);
   }
-
-  // các cột quý mờ phía dưới
-  const bars = [0.22, 0.38, 0.54, 0.7, 0.88];
-  const bw = S * 0.075;
-  const byBase = y1;
-  bars.forEach((bh, i) => {
-    const bx = x0 + (x1 - x0) * (0.06 + i * 0.2);
-    const top = byBase - (y1 - y0) * bh * 0.5;
-    for (let y = top; y < byBase; y++)
-      for (let x = bx; x < bx + bw; x++) {
-        if (x >= 0 && y >= 0 && x < S && y < S) put(x | 0, y | 0, 255, 255, 255, 42);
-      }
-  });
-
-  // đường biểu đồ đi lên (trắng) + điểm đích (xanh lá)
-  const pts = [
-    [x0 + (x1 - x0) * 0.08, y1 - (y1 - y0) * 0.18],
-    [x0 + (x1 - x0) * 0.33, y1 - (y1 - y0) * 0.42],
-    [x0 + (x1 - x0) * 0.55, y1 - (y1 - y0) * 0.33],
-    [x0 + (x1 - x0) * 0.92, y0 + (y1 - y0) * 0.12],
-  ];
-  const lw = S * 0.055;
-  for (let i = 0; i < pts.length - 1; i++) line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], lw, [255, 255, 255]);
-  // rìu mũi tên ở cuối
-  const [ex, ey] = pts[pts.length - 1];
-  disc(ex, ey, lw * 1.05, [110, 231, 183]);
-  disc(pts[0][0], pts[0][1], lw * 0.75, [255, 255, 255]);
-
-  return encodePNG(S, S, px);
+  return encodePNG(size, size, rgba);
 }
 
 mkdirSync(resolve(root, 'app/icons'), { recursive: true });

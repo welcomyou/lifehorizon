@@ -33,7 +33,7 @@ else if (process.env.LIFESIM_PROFILES) PROFILES = path.resolve(process.env.LIFES
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 .()\-\u00C0-\u1EF9]{0,80}\.json$/; // tên file .json an toàn, không "_", không ".."
 const ID_RE = /^[A-Za-z0-9\-]{1,120}$/; // id hồ sơ / id draft
 const MAX_BODY = 64 * 1024 * 1024;
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
 
 function ensureDirs() {
   for (const d of [PROFILES, path.join(PROFILES, '_history'), path.join(PROFILES, '_trash'), path.join(PROFILES, '_draft')]) {

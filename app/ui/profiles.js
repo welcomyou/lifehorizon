@@ -10,7 +10,7 @@
    hồ sơ có bản nháp mới hơn file thì báo phục hồi.
    Xung đột ghi: PUT kèm ?rev=<revision>; server trả 409 khi file đã bị sửa từ ngoài → hỏi ghi đè.
    Nạp giữa ui/results.js và ui/app.js; app.js gọi profileBarInit() cuối boot.
-   ĐỌC: state, NOW, defaultState, stateSignature (app.js đặt sau mỗi refresh — đã loại trường
+   ĐỌC: state, NOW, createSampleState, stateSignature (app.js đặt sau mỗi refresh — đã loại trường
    thuần-xem qua stateSig, ui/common.js), lastRiskSignature (results.js). GHI: state (qua
    migrateState khi mở/nhập), localStorage CHỈ qua persist.js
    (getOpenProfileMeta/setOpenProfileMeta/resetRescueFlags). Không đụng localStorage trực tiếp. */
@@ -374,10 +374,7 @@ function prNew(){
       if(!ok) return;
       var name = ($('prNewName') && $('prNewName').value.trim()) || 'Hồ sơ mới';
       var desc = $('prNewDesc') ? $('prNewDesc').value : '';
-      var fresh = JSON.parse(JSON.stringify(defaultState));
-      fresh.startMonth = NOW;
-      fresh.lifePlan = newLifePlan(NOW);
-        fresh.investmentPlan = newInvestmentPlan(NOW);
+      var fresh = createSampleState(NOW);
       var payload = buildProfile(null, name, desc, fresh, null, null, 1);
       prPutCreate(payload)
       .then(function(res){

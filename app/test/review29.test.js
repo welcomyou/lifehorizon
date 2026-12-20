@@ -115,7 +115,7 @@ test('Tab 6: reset từng nhóm độc lập, giữ hồ sơ, hủy không đổ
  assert.equal(JSON.stringify(s),before);
  c.appDialog=async()=>true;await c.resetInvestmentDefaults('rates');
  assert.equal(s.goldSpread,2);assert.equal(controls.rTKShort.value,'4,5');assert.equal(controls.rTKMedium.value,'6,5');
- assert.equal(controls.rTK.value,'7,5');assert.equal(controls.rTP.value,'7');assert.equal(controls.rMMF.value,'5');assert.equal(controls.cpBuyFee.value,'0,15');
+ assert.equal(controls.rTK.value,'7,5');assert.equal(controls.rTP.value,'7');assert.equal(controls.rMMF.value,'5');assert.equal(controls.cpBuyFee,undefined);
  assert.equal(s.series.cp[4],-.3);assert.equal(s.debtFloatingRates[0].rate,15);
  s.rates.mmf=7;await c.resetInvestmentDefaults('scenarios');
  assert.equal(s.seriesMeta.cp.sigma,.24);assert.equal(s.debtFloatingRates[0].rate,12);

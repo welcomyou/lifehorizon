@@ -8,13 +8,13 @@ function managed(years=5,method='target'){
   return {c,s,p};
 }
 test('strategy: surplus pays expenses, builds one emergency reserve, invests the remainder',()=>{
-  const {c,s,p}=managed();s.assets.cp=100e6;s.milestones[0].monthly=10e6;
+  const {c,s,p}=managed();c.setNow(2026*12+6);s.assets.cp=100e6;s.milestones[0].monthly=10e6;
   s.incomePeriods=[{fromY:2026,toY:2030,amount:20e6,growth:0}];p.reserveMonths=3;
   const m=c.runSim(true).months[0];near(m.total,110e6);near(m.mmf,30e6);near(m.cp,80e6);near(m.strategy.reserveTarget,30e6);
   assert.deepEqual(Object.keys(m.drawn),[]);near(m.ledger.error,0);
 });
 test('strategy: stock-only early retiree sells ahead for 3 years, skips falling-market review, refills at low-water mark',()=>{
-  const {c,s,p}=managed(6,'bucket');s.assets.cp=1000e6;s.milestones[0].monthly=10e6;
+  const {c,s,p}=managed(6,'bucket');c.setNow(2026*12+6);s.assets.cp=1000e6;s.milestones[0].monthly=10e6;
   Object.assign(p,{reserveMonths:36,minMonths:6,refillMonths:12});s.series.cp[1]=-.5;
   const r=c.runSim(true),a=r.months;
   near(a[0].mmf,360e6);near(a[0].cp,630e6);near(a[0].total,990e6);
@@ -47,7 +47,7 @@ test('strategy: a missing plan fails with an actionable validation error',()=>{
   assert.throws(()=>c.runSim(true),/Thiếu kế hoạch đầu tư/);
 });
 test('strategy: scheduled target rebalance funds reserve and uses overweight holdings during deficits',()=>{
-  const {c,s,p}=managed(3);s.assets={mmf:0,tk:0,tp:200e6,cp:800e6};s.milestones[0].monthly=10e6;
+  const {c,s,p}=managed(3);c.setNow(2026*12+6);s.assets={mmf:0,tk:0,tp:200e6,cp:800e6};s.milestones[0].monthly=10e6;
   p.weights={tk:0,tp:40,cp:60,gold:0};p.reserveMonths=3;
   const a=c.runSim(true).months;near(a[0].drawn.cp,10e6);assert.equal(a[0].drawn.tp,undefined);
   near(a[0].mmf,30e6);near(a[0].cp,576e6);near(a[0].tp,384e6);near(a[0].total,990e6);
@@ -63,9 +63,10 @@ test('strategy: glidepath can increase equity, reaches endpoint, and keeps it',(
   const {c,s,p}=managed(4,'glide');s.assets.mmf=100e6;
   Object.assign(p,{weights:{tk:0,tp:80,cp:20,gold:0},endWeights:{tk:0,tp:20,cp:80,gold:0},transitionMonths:24,reviewMonths:1});
   const a=c.runSim(true).months;near(a[0].cp,20e6);
-  /* Đợi lô TP đủ 12 tháng rồi mới bán; không trả 2% phí chỉ để chỉnh tỷ trọng. */
-  near(a[12].cp,50e6);near(a[24].cp,80e6);near(a[35].cp,80e6);
-  near(a.reduce((sum,m)=>sum+m.ledger.tpFee,0),0);
+  // Fund exit fee ends at 12 months. Tax still applies until month 24.
+  near(a[12].cp,49.97e6);near(a[12].ledger.tpFee,30000);
+  near(a[24].cp,a[24].total*.8);near(a[35].cp,a[24].cp);
+  near(a[24].ledger.tpFee,0);
 });
 test('strategy: rebalance does not sell and repurchase a deposit or young bond in one month',()=>{
   {
@@ -130,7 +131,7 @@ test('strategy: sale proceeds follow strategy; property itself never participate
   const a=c.runSim(true).months;near(a[0].cp,0);near(a[0].land,1e9);near(a[11].cp,200e6);near(a[11].land,0);near(a[11].ledger.error,0);
 });
 test('strategy: exhaustion records unfunded spending, no negative asset or implicit debt',()=>{
-  const {c,s,p}=managed(3,'bucket');s.assets.cp=15e6;s.milestones[0].monthly=10e6;
+  const {c,s,p}=managed(3,'bucket');c.setNow(2026*12+6);s.assets.cp=15e6;s.milestones[0].monthly=10e6;
   Object.assign(p,{reserveMonths:24,minMonths:6,refillMonths:12});
   const r=c.runSim(true);near(r.months[0].mmf,5e6);near(r.months[1].short,5e6);near(r.months[2].short,10e6);
   r.months.forEach(m=>{assert.ok(m.total>=0);near(m.ledger.error,0);});
@@ -191,7 +192,7 @@ test('unified: new money into a balanced 60/40 portfolio is invested monthly 60/
  near(sim.months[1].cp,720e6);near(sim.months[1].tp,480e6);
 });
 test('unified: MMF exhaustion withdraws proportionally to post-spending targets',()=>{
- const {c,s}=unified();s.assets.cp=600e6;s.assets.tp=400e6;s.milestones[0].monthly=100e6;
+ const {c,s}=unified();c.setNow(2026*12+6);s.assets.cp=600e6;s.assets.tp=400e6;s.milestones[0].monthly=100e6;
  const m=c.runSim(true).months[0];near(m.cp,540e6);near(m.tp,360e6);near(m.drawn.cp,60e6);near(m.drawn.tp,40e6);
 });
 test('unified: inherited income keeps its anniversary; income-only milestones do not trigger rebalance',()=>{
@@ -387,15 +388,17 @@ test('sync allocations: no-op when matched; plan without any income stays untouc
 
 test('MMF stage months: salary does not reduce reserve; retirement, inflation, zero and insufficient assets',()=>{
   const {c,s,lp,r}=unified(3);s.assets.cp=1000e6;s.milestones[0].monthly=10e6;s.infl=10;
+  // Isolate the reserve target from deferral while waiting for bond maturity.
+  r.allocation.weights={tk:0,tp:0,cp:100,gold:0};
   r.income.amount=20e6;r.allocation.reserveMonths=3;
-  lp.rows.push({id:'retire',from:c.NOW+12,label:'Retire',income:{amount:0,growth:0,anchor:c.NOW+12},allocation:{reserveMonths:12,weights:{tk:0,tp:40,cp:60,gold:0}}});
-  lp.rows.push({id:'zero',from:c.NOW+24,label:'Zero',allocation:{reserveMonths:0,weights:{tk:0,tp:40,cp:60,gold:0}}});
+  lp.rows.push({id:'retire',from:c.NOW+12,label:'Retire',income:{amount:0,growth:0,anchor:c.NOW+12},allocation:{reserveMonths:12,weights:{tk:0,tp:0,cp:100,gold:0}}});
+  lp.rows.push({id:'zero',from:c.NOW+24,label:'Zero',allocation:{reserveMonths:0,weights:{tk:0,tp:0,cp:100,gold:0}}});
   const a=c.runSim(true).months;
   near(a[0].mmf,30e6);near(a[0].strategy.reserveTarget,30e6);
   near(a[12].mmf,132e6);near(a[12].strategy.reserveTarget,132e6);
   near(a[24].mmf,0);near(a[35].strategy.reserveTarget,0);
   s.assets.cp=5e6;r.income.amount=10e6;
-  const low=c.runSim(true).months[0];near(low.mmf,5e6);near(low.strategy.reserveTarget,30e6);near(low.strategy.reserveShort,25e6);
+  const low=c.runSim(true).months[0];near(low.mmf,4.995e6);near(low.strategy.reserveTarget,30e6);near(low.strategy.reserveShort,25.005e6);
 });
 test('MMF migration preserves stage months and inputs, removes the global floor and survives roundtrip',()=>{
   const {c,s,lp,r}=unified();lp.emergencyMonths=24;delete lp.reserveBasis;r.allocation.reserveMonths=0;
@@ -434,18 +437,18 @@ test('cost-aware: known December bill stays liquid instead of buying and redeemi
   assert.ok(!a.slice(0,12).some(m=>m.strategy.trades.some(t=>t.asset==='tp'&&t.side==='sell')));
 });
 
-test('cost-aware: configured ETF trade fees reduce NAV once and are shown on each order',()=>{
-  const {c,s,p}=managed(2);s.assets.mmf=100e6;s.rates.cpBuyFee=.2;s.rates.cpSellFee=.3;
+test('cost-aware: equity purchases are free and sales include fees and tax once',()=>{
+  const {c,s,p}=managed(2);s.assets.mmf=100e6;
   p.weights={tk:0,tp:0,cp:100,gold:0};s.milestones[0].monthly=10e6;
   const a=c.runSim(true).months;
-  near(a[0].ledger.cpFee,180000); // spend 10m first, invest remaining 90m
-  near(a[0].cp,89.82e6);near(a[0].ledger.error,0);
+  near(a[0].ledger.cpFee,0); // spend 10m first, invest remaining 90m
+  near(a[0].cp,90e6);near(a[0].ledger.error,0);
   const sell=a[1].strategy.trades.find(t=>t.asset==='cp'&&t.side==='sell');
   assert.ok(sell&&sell.cost>0);near(a[1].ledger.cpFee,sell.cost);near(a[1].ledger.error,0);
 });
 
-test('cost-aware: configurable bond exit period and fee postpone an optional sale until free',()=>{
-  const {c,s,p}=managed(2);s.assets.mmf=100e6;s.rates.tpEarlyFee=4;s.rates.tpMinMonths=3;
+test('cost-aware: bond sales respect the fixed redemption schedule',()=>{
+  const {c,s,p}=managed(2);s.assets.mmf=100e6;
   p.weights={tk:0,tp:100,cp:0,gold:0};
   const next=c.investmentStage(c.NOW+1,'Đổi sang cổ phiếu');
   Object.assign(next,{reserveMonths:0,reviewMonths:1,weights:{tk:0,tp:0,cp:100,gold:0}});
@@ -453,8 +456,8 @@ test('cost-aware: configurable bond exit period and fee postpone an optional sal
   const a=c.runSim(true).months;
   assert.ok(!a[1].strategy.trades.some(t=>t.asset==='tp'&&t.side==='sell'));
   assert.ok(!a[2].strategy.trades.some(t=>t.asset==='tp'&&t.side==='sell'));
-  assert.ok(a[3].strategy.trades.some(t=>t.asset==='tp'&&t.side==='sell'&&t.cost===0));
-  near(a.reduce((sum,m)=>sum+m.ledger.tpFee,0),0);
+  assert.ok(a[12].strategy.trades.some(t=>t.asset==='tp'&&t.side==='sell'&&t.cost===100000));
+  near(a.reduce((sum,m)=>sum+m.ledger.tpFee,0),100000);
 });
 
 /* ===== Đợt 88 — bản lưu trình duyệt gói nguyên tử {v:1, openId, state}: state luôn đi kèm id hồ sơ

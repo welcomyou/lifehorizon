@@ -132,7 +132,11 @@ function renderPensionDetails(){   /* giữ tên gọi cũ — giờ vẽ chi ti
       ? 'Theo các giai đoạn đã nhập: <b>'+s.months+' tháng đóng</b> · đạt mốc 180 tháng.'
       : 'Theo các giai đoạn đã nhập: <b>'+s.months+' tháng đóng</b> · còn thiếu <b>'+(180-s.months)+' tháng</b> để đạt 180.';
   }
-  var sb=$('sortBtn'); if(sb) sb.onclick = function(){ P.sort(function(a,b){ return parseYM(a.from)-parseYM(b.from); }); refresh(); };
+  var sb=$('sortBtn'); if(sb) sb.onclick = function(){
+    P.sort(function(a,b){ return parseYM(a.from)-parseYM(b.from); });
+    applyAutoPensionFor(person);
+    refresh();
+  };
   /* comment phân biệt người để diff refreshList nhận ra đổi người khi HTML trùng dạng */
   var html = '<!--nguoi:'+state.activePerson+'--><div class="period head"><div></div><div>Từ tháng/năm</div><div>Đến tháng/năm</div><div>Số tháng</div><div>Làm việc tại</div><div>Lương đóng BHXH</div><div>Tăng lương %/năm</div><div>Sau bù trượt giá</div><div></div></div>';
   var retIdxRow = retireAgeMonths(personBirth(person), personGender(person));
@@ -151,7 +155,7 @@ function renderPensionDetails(){   /* giữ tên gọi cũ — giờ vẽ chi ti
       '<div class="handle" draggable="true" title="Kéo để sắp xếp">⠿</div>'+
       '<div><input type="text" inputmode="numeric" aria-label="Từ tháng, giai đoạn '+(i+1)+' của '+esc(label)+'" placeholder="01/2027" value="'+ymToVN(p.from)+'" data-f="from" data-i="'+i+'"></div>'+
       '<div><input type="text" inputmode="numeric" aria-label="Đến tháng, giai đoạn '+(i+1)+' của '+esc(label)+'" placeholder="nghỉ hưu" value="'+(p.to?ymToVN(p.to):'')+'" data-f="to" data-i="'+i+'"></div>'+
-      '<div><input type="text" disabled tabindex="-1" title="Tự tính từ Từ/Đến tháng — không sửa trực tiếp" aria-label="Số tháng, giai đoạn '+(i+1)+' của '+esc(label)+'" value="'+(rm===null?'—':rm)+'"></div>'+
+      '<div><input type="text" class="numeric-value" disabled tabindex="-1" title="Tự tính từ Từ/Đến tháng — không sửa trực tiếp" aria-label="Số tháng, giai đoạn '+(i+1)+' của '+esc(label)+'" value="'+(rm===null?'—':rm)+'"></div>'+
       '<div><select data-f="type" data-i="'+i+'">'+ ['dn','nn','tn','none'].map(function(k){ return '<option value="'+k+'"'+(p.type===k?' selected':'')+'>'+TYPES[k].label+'</option>'; }).join('') +'</select></div>'+
       '<div><input type="text" inputmode="numeric" class="money" value="'+fmtMoney(p.bh)+'" data-f="bh" data-i="'+i+'"></div>'+
       '<div><input type="text" inputmode="decimal" class="num" value="'+vnNumStr(p.growth)+'" data-f="growth" data-i="'+i+'"></div>'+
@@ -253,6 +257,7 @@ function renderPensionDetails(){   /* giữ tên gọi cũ — giờ vẽ chi ti
 
   /* Tầng 1 — kết quả của người đang chọn, đọc đúng mức và nguồn từ hộp Lương hưu. */
   var ps = activePension(), psStart = pensionStartOf(ps).start;
+  $('psUsePeriods').hidden = ps.amountSource==='fromPeriods' || ps.amount<=0;
   var pr = {psStart:psStart, p0:ps.amount>0 ? ps.amount*pensionFactor(psStart,NOW,state.infl) : 0};
   function moneyText(v){ return fmtTr(v).replace('trđ','triệu đ'); }
   /* Đ2 — nhãn nguồn mức hưu NGAY CẠNH ô tiền (nhập tay / tính từ giai đoạn đóng / trống / chưa xác nhận nghĩa) */
@@ -275,7 +280,7 @@ function renderPensionDetails(){   /* giữ tên gọi cũ — giờ vẽ chi ti
   $('kUseBaseS').textContent='Theo sức mua tại '+ymToStr(NOW)+'.';
   $('kUseAmtT').textContent=retired?'Lương hưu tại tháng gốc':'Lương hưu khi bắt đầu nhận';
   $('kUseAmt').innerHTML=hasAmount ? moneyText(pr.p0)+' <span class="pension-unit">/tháng</span>' : '—';
-  $('kUseAmtS').textContent=retired
+  $('kUseAmtS').textContent=!hasAmount ? '' : retired
     ? 'Mô phỏng từ '+ymToStr(NOW)+' · Đã nhận từ '+ymToStr(psStart)+'.'
     : 'Nhận từ '+ymToStr(psStart)+' · '+personAgeAt(person,psStart)+' tuổi.';
   $('kUseNotice').textContent=unknown
@@ -310,10 +315,14 @@ function renderFamilySummary(){
 /* M1 — đổ hộp "Lương hưu — nhập trực tiếp" (tĩnh, dùng chung cho mọi người) về giá trị của NGƯỜI
    ĐANG CHỌN; gọi khi khởi động và khi chuyển tab con TRƯỚC refresh() để readInputs không đọc nhầm
    số của người trước ghi vào người sau. */
+function writePensionAmount(amount){
+  var input=$('psAmount');
+  input.value=amount ? fmtMoney(amount) : '';
+  input.dataset.good=String(Math.round(amount));
+}
 function writePensionInputs(){
   var ps=activePension();
-  $('psAmount').value=fmtMoney(ps.amount);
-  $('psAmount').dataset.good=String(Math.round(ps.amount));
+  writePensionAmount(ps.amount);
   $('psStart').value=ps.startYear;$('psMonth').value=ps.startMonth===undefined?1:ps.startMonth;$('psGrowth').value=vnNumStr(ps.growth);
 }
 /* M1 — chuyển tab con / thêm người mới trong Tab 3 */
@@ -359,7 +368,7 @@ $('periodList').addEventListener('drop', function(ev){
    thêm), đổi tháng gốc mô phỏng (NOW) hoặc đổi lạm phát. Quy tắc nguồn (bảng mục 5 bàn giao +
    review F02/F04 11/09):
    - Mức NHẬP TAY (amountSource 'manual', amount > 0) KHÔNG bao giờ bị ghi đè bởi dữ liệu tham khảo —
-     người dùng phải chủ động bấm “⚙ Tính hưu từ giai đoạn đóng” (force).
+     người dùng chủ động bấm “Dùng mức hưu tự tính” (force) để chuyển nguồn.
    - Tự điền/ cập nhật khi nguồn đã là fromPeriods, hoặc ô còn trống (amount = 0): ghi mức quy về giá
      hiện tại (full precision — không đọc lại số làm tròn trên giao diện) + tháng hưởng + nguồn, giữ
      nguyên “Tăng %/năm” người dùng nhập.
@@ -370,22 +379,21 @@ $('periodList').addEventListener('drop', function(ev){
    giai đoạn đóng” + banner lỗi của tab. KHÔNG gọi trong refresh() chung. */
 function applyAutoPensionFor(person, force){
   var tgt = person ? person.pension : state.pensionSimple;
+  if(!force && tgt.amountSource!=='fromPeriods' && tgt.amount>0) return;
   var r = pensionFromPeriods(person);
   if(!r){
     if(tgt.amountSource==='fromPeriods'){
       tgt.amountSource='manual';
       tgt.amount=0;
-      if(person===activePersonObj()){ $('psAmount').value='0'; $('psAmount').dataset.good='0'; }
+      if(person===activePersonObj()) writePensionAmount(0);
     }
     return;
   }
-  if(!force && tgt.amountSource!=='fromPeriods' && tgt.amount>0) return;
   var next = { amount:r.amount, startYear:r.startYear, startMonth:r.startMonth,
                growth:tgt.growth, amountSource:'fromPeriods', amountBasis:'baseMonth' };
   if(person)person.pension=next;else state.pensionSimple=next;
   if(person===activePersonObj()){
-    $('psAmount').value = fmtMoney(r.amount);
-    $('psAmount').dataset.good = String(Math.round(r.amount));   /* R02 — giá trị tốt mới cho cơ chế khôi phục ô tiền */
+    writePensionAmount(r.amount);
     $('psStart').value = r.startYear;
     $('psMonth').value = r.startMonth;
   }

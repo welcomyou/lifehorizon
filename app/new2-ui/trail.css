@@ -114,14 +114,22 @@ input[type=checkbox] {accent-color:var(--blue);width:19px;height:19px}
 #guide {background:white}
 #helpPicker {display:none}
 @media(max-width:760px) {
+  #guide {
+    width:calc(100% - 8px);
+    height:calc(100dvh - 8px);
+    border-radius:12px;
+    padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px);
+  }
   #guide[open] {grid-template:auto auto minmax(0,1fr) / minmax(0,1fr)}
+  .guide-head {padding:4px 12px}
   #guideTabs {display:none}
-  #helpPicker {display:block;width:calc(100% - 30px);margin:10px 15px;background:#e5f6f1;font-weight:600}
-  #guideClose {margin:0}
-  #guide article {padding:12px 16px}
+  #helpPicker {display:block;width:calc(100% - 24px);margin:6px 12px 0;background:#e5f6f1;font-size:14px;font-weight:600}
+  #guideClose {margin:0;min-height:44px}
+  #guide article {padding:10px 12px 16px}
+  #guide article h3:not(:first-child) {margin-top:16px}
+  #guide article p {margin-bottom:10px}
 }
-#guide article {font-size:16px;line-height:1.65}
-#guide article h3 {color:#075d56;font-size:20px}
+#guide article h3 {color:#075d56;font-size:16px}
 #guideTabs [aria-selected=true] {color:white;background:var(--blue)}
 #guide aside,.trail-guide {background:#e4f6ef;border-left:3px solid var(--blue);padding:12px 16px}
 #t7 .svgbox {width:100%;min-width:0}
@@ -249,7 +257,6 @@ input[type=checkbox] {accent-color:var(--blue);width:19px;height:19px}
 }
 
 body:has(#guide[open]) {overflow:hidden}
-#guide {--gap:min(66px,10dvh);width:calc(100% - 16px);height:calc(100dvh - 2 * var(--gap))}
 #guide article :is(p,li,aside),.hint,#debtSchedule > div,.strategy-guide p,
 #yearPrinciples p,#concl,.cmp-summary,.card > p {text-align:justify;text-align-last:start;text-wrap:pretty}
 @media(max-width:1160px) {
@@ -270,7 +277,7 @@ body:has(#guide[open]) {overflow:hidden}
   #t6 .top .badge {min-width:0;padding:4px 6px;font-size:11px}
   #t6 .live {margin-left:auto}
   #t6 .scenario-fields {gap:6px;justify-content:space-between}
-  #t6 .top input {width:50px;text-align:center;font-size:16px;padding:3px}
+  #t6 .top input {width:50px;font-size:16px;padding:3px}
   #t6 button[aria-label="Tạo kịch bản mới"] {width:40px;height:40px;padding:0;font-size:22px}
 }
 @media(max-width:359px){

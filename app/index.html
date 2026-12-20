@@ -11,9 +11,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LifeHorizon">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=peaks">
 <link rel="icon" href="new2-ui/peaks.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=peaks">
 <style>
   :root{
     --bg:#f4f6fa; --card:#fff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
@@ -39,10 +39,11 @@
   label{display:block; font-size:11.5px; color:var(--muted); margin:7px 0 2px; font-weight:600;}
   .apct{font-weight:400;}
   #lbMMF,#lbTK,#lbTP,#lbCP,#lbGold{font-weight:700;}
-  input, select, textarea{width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:8px; font-size:13px; background:#fff;}
+  input, select, textarea{width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:8px; font-size:13px; background:#fff; text-align:left;}
   textarea{font-family:inherit; resize:vertical;}
   input:focus, select:focus{outline:2px solid var(--blue2); border-color:var(--blue);}
-  input.money{text-align:right; font-variant-numeric:tabular-nums;}
+  input:is(.money,.num,[inputmode=numeric],[inputmode=decimal],[type=number],[type=month]),
+  .numeric-value{text-align:right; font-variant-numeric:tabular-nums;}
   input.money.bad{border-color:var(--red); background:#fef2f2; outline:2px solid #fecaca;}
   /* Đ68 — ô số bỏ nút lên xuống (spinner): lăn chuột dễ trúng phải làm nhảy giá trị. Ô nhập số
      đã chuyển sang type=text; luật dưới chỉ là lưới an toàn cho type=number còn sót/thêm sau. */
@@ -60,6 +61,7 @@
   .row{display:flex; gap:8px; align-items:flex-end;} .row>*{flex:1;}   /* ô nhập căn đáy thẳng hàng khi nhãn dài bị wrap */
   .hint{font-size:11px; color:var(--muted); margin-top:4px;}
   .btn{display:inline-block; background:var(--blue); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; margin-top:8px;}
+  #psUsePeriods[hidden]{display:none;}
   .btn:hover{background:#1d4ed8;}
   .btn.ghost{background:#eef2ff; color:var(--blue);}
   .btn.danger{background:#dc2626;}
@@ -104,7 +106,8 @@
     #pensionLawCol #useGrid{grid-template-columns:1fr; gap:12px;}
     #pensionLawCol .pension-value{font-size:26px;}
   }
-  .plist .period{display:grid; grid-template-columns:22px minmax(90px,.8fr) minmax(90px,.8fr) minmax(52px,.5fr) minmax(155px,1.1fr) minmax(126px,1.3fr) minmax(60px,.6fr) minmax(145px,1.4fr) 30px; gap:6px; align-items:end; padding:9px 8px; border:1px solid var(--line); border-radius:10px; margin-bottom:7px; background:#fbfdff;}
+  .plist .period{display:grid; grid-template-columns:22px minmax(90px,.8fr) minmax(90px,.8fr) minmax(52px,.5fr) minmax(155px,1.1fr) minmax(126px,1.3fr) minmax(60px,.6fr) minmax(145px,1.4fr) 30px; gap:6px; align-items:center; padding:9px 8px; border:1px solid var(--line); border-radius:10px; margin-bottom:7px; background:#fbfdff;}
+  .plist .period>div:has(> .del){display:grid;place-items:center;}
   .period-adjusted{background:#f1f5f9;color:var(--ink);opacity:1;text-align:right;font-variant-numeric:tabular-nums;}
   .plist .period.head{background:#f1f5f9; border:none; padding:0 8px 4px; font-size:10.5px; color:var(--muted); font-weight:700; text-transform:uppercase; align-items:center;}
   .handle{cursor:grab; color:#94a3b8; font-size:16px; text-align:center; user-select:none;}
@@ -279,7 +282,7 @@
   }
   @media (max-width:960px){
     /* Đổi hàng BHXH thành thẻ khi thiếu chỗ cho chín cột. */
-    .plist .period{min-width:0; grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 34px; gap:8px 6px;}
+    .plist .period{min-width:0; grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 34px; gap:8px 6px; align-items:end;}
     .plist .period>div{min-width:0;}
     .plist .period.head{display:none;}
     .period .handle{line-height:40px;}
@@ -529,7 +532,7 @@
   }
 
 
-  #guide{margin:auto;width:min(900px,96vw);height:min(650px,90dvh);max-width:none;max-height:none;border:0;border-radius:16px;color:var(--ink);box-shadow:0 20px 60px #0f172a40;}
+  #guide{margin:auto;width:min(900px,96vw);height:min(820px,calc(100dvh - 32px));max-width:none;max-height:none;border:0;border-radius:16px;padding:0;color:var(--ink);box-shadow:0 20px 60px #0f172a40;}
   #guide[open]{display:grid;grid-template: auto minmax(0,1fr) / 235px minmax(0,1fr);overflow:hidden;}
   #guide::backdrop{background:#0f172a80;}
   .guide-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);}
@@ -538,7 +541,7 @@
   #guideTabs button{border:0;border-radius:8px;background:transparent;color:#475569;font-family:inherit;font-weight:600;font-size:14px;text-align:left;padding:12px;cursor:pointer;white-space:nowrap;}
   #guideTabs button:hover{background:#e2e8f0;}
   #guideTabs [aria-selected=true]{background:#dbeafe;color:#1e40af;}
-  #guide article{overflow:auto;overscroll-behavior:contain;padding:22px 26px;line-height:1.65;font-size:15px;overflow-wrap:anywhere;}
+  #guide article{overflow:auto;overscroll-behavior:contain;padding:18px 24px;line-height:1.55;font-size:14px;overflow-wrap:anywhere;}
   #guide article:focus-visible{outline-offset:-3px;}
   .principles{margin-bottom:14px;background:#eff6ff;border-radius:10px;padding:12px 16px;line-height:1.6;}
   .principles summary{cursor:pointer;font-weight:600;color:#1e40af;}
@@ -553,9 +556,10 @@
     #guide article,.guide-head{padding:15px;}
     #guideTitle{font-size:16px;}
   }
+#tpAgeBox[hidden],#cpAgeBox[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
-<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-48">
+<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-57">
 </head>
 <body class="trail">
 
@@ -654,8 +658,8 @@
     <p class="hint">Nhập số đang có. Phân bổ ban đầu đặt ở Tab 5.</p>
     <div class="row"><div><label id="lbMMF">Quỹ MMF</label><input type="text" inputmode="numeric" class="money" id="aMMF" value="150.000.000"></div>
     <div><label id="lbTK">Tiết kiệm</label><input type="text" inputmode="numeric" class="money" id="aTK" value="50.000.000"></div></div>
-    <div class="row"><div><label id="lbTP">Quỹ Trái phiếu</label><input type="text" inputmode="numeric" class="money" id="aTP" value="200.000.000"></div>
-    <div><label id="lbCP">Quỹ Cổ phiếu/ETF</label><input type="text" inputmode="numeric" class="money" id="aCP" value="300.000.000"></div></div>
+    <div class="row"><div><label id="lbTP">Quỹ Trái phiếu</label><input type="text" inputmode="numeric" class="money" id="aTP" value="200.000.000"><label id="tpAgeBox" for="tpAge" hidden>Đã giữ (tháng)<input class="num" type="text" inputmode="numeric" id="tpAge" value="24"></label></div>
+    <div><label id="lbCP">Quỹ Cổ phiếu/ETF</label><input type="text" inputmode="numeric" class="money" id="aCP" value="300.000.000"><label id="cpAgeBox" for="cpAge" hidden>Đã giữ (tháng)<input class="num" type="text" inputmode="numeric" id="cpAge" value="24"></label></div></div>
     <div class="row"><div><label id="lbGold">Vàng — số chỉ</label><input type="text" inputmode="decimal" class="num" id="goldChi" value="4"></div>
     <div><label>Giá vàng hiện tại (đ/chỉ)</label><input type="text" inputmode="numeric" class="money" id="goldPrice" value="14.000.000"></div></div>
     <div class="hint" id="goldSellNote"></div>
@@ -699,17 +703,18 @@
       <div class="plist" id="periodList"></div>
       <button class="btn mini ghost" id="addPeriod">＋ Thêm giai đoạn đóng</button>
       <div class="hint" id="bhxhMonthsHint"></div>
+      <div class="hint">Không cần thêm dòng “Nghỉ”. Chỉ thêm nếu muốn đánh dấu khoảng nghỉ để lưu ý.</div>
     </div>
     <div>
       <div class="card">
         <h3 id="psCardTitle">Lương hưu</h3>
-        <div style="margin-top:2px; margin-bottom:4px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="btn mini" id="psUsePeriods">⚙ Tính hưu từ giai đoạn đóng</button><button type="button" class="btn mini" id="psLumpSum">Kiểm tra BHXH một lần</button></div>
+        <div style="margin-top:2px; margin-bottom:4px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="btn mini" id="psUsePeriods" hidden>Dùng mức hưu tự tính</button><button type="button" class="btn mini" id="psLumpSum">Kiểm tra BHXH một lần</button></div>
         <div style="display:flex; align-items:center; gap:8px; margin-top:7px;">
           <label for="psAmount" style="flex:1; margin:0;">Mức hưu theo giá hiện tại (đ/tháng)</label>
           <span class="badge" id="psSourceChip">○ trống</span>
         </div>
-        <div><input type="text" inputmode="numeric" class="money" id="psAmount" value="0"></div>
-        <div class="hint" style="margin-top:5px; font-size:12px; color:var(--ink);">Cần ít nhất 180 tháng đóng để tự tính lương hưu. Mức hưu tăng theo lạm phát đến tháng nhận.</div>
+        <div><input type="text" inputmode="numeric" class="money" id="psAmount"></div>
+        <div class="hint" style="margin-top:5px; font-size:12px; color:var(--ink);">Mức hưu tự cập nhật khi sửa giai đoạn đóng và lịch hợp lệ có đủ 180 tháng. Mức nhập tay được dùng cho đến khi bạn chọn lại mức tự tính.</div>
         <div class="row">
           <div><label for="psStart">Bắt đầu (năm)</label><input type="text" inputmode="numeric" class="num" id="psStart" value="2052"></div>
           <div><label for="psMonth">Bắt đầu (tháng)</label><input type="text" inputmode="numeric" class="num" id="psMonth" value="1"></div>
@@ -752,7 +757,7 @@
     <div class="row">
       <div><label>Lạm phát (%/năm)</label><input type="text" inputmode="decimal" class="num" id="infl" value="5"></div>
     </div>
-    <div class="hint">Dùng để quy đổi các khoản nhập theo giá hiện tại đến lúc phát sinh.</div>
+    <div class="hint">Dùng để quy đổi các khoản nhập theo giá hiện tại đến lúc phát sinh. Mốc chi tiêu và sự kiện chi dùng tháng bắt đầu ở Tab 1.</div>
   </div>
   <div class="grid2e">
     <div class="card">
@@ -763,19 +768,19 @@
     </div>
     <div class="card">
       <h3>Chi phí cố định</h3>
-      <div class="hint">Nhập tổng số tiền cố định mỗi tháng, không tăng theo lạm phát, ví dụ phí bảo hiểm. Mỗi mốc thay thế tổng trước đó. Khi ngừng trả toàn bộ, thêm mốc 0 đ. Khoản vay đã tính riêng ở Tab 2.</div>
+      <div class="hint">Nhập tổng số tiền cố định mỗi tháng, không tăng theo lạm phát, ví dụ phí bảo hiểm. Mỗi mốc thay thế tổng trước đó. Khi ngừng trả toàn bộ, thêm mốc 0 đ.</div>
       <div class="milestone-scroll"><div id="fmsList"></div></div>
       <button class="btn mini ghost" id="addFixedMs">＋ Mốc chi cố định</button>
     </div>
   </div>
-  <div class="card" id="debtScheduleCard" hidden>
+  <div class="card" id="debtScheduleCard">
     <h3>Lịch trả nợ dự kiến</h3>
-    <div class="hint">Tự lấy từ Tab 2. Mức trả có thể đổi sau kỳ lãi ban đầu hoặc khi bán BĐS gắn vay.</div>
+    <div class="hint">Nhập hoặc sửa khoản vay ở Tab 2. Lịch này tự hiện số tiền dự kiến trả cả gốc và lãi. Mô phỏng tính riêng tiền trả nợ ở Tab 7.</div>
     <div id="debtSchedule"></div>
   </div>
   <div class="card event-card illustrated">
     <h3>Sự kiện chi lớn</h3>
-    <div class="hint">Nhập năm thứ và số tiền theo giá hôm nay. Tháng chi và số tiền sau lạm phát sẽ tự cập nhật.</div>
+    <div class="hint">Nhập năm thứ và số tiền theo giá hôm nay. Khoản chi phát sinh một lần vào cuối tháng tương ứng với tháng bắt đầu ở Tab 1.</div>
     <div id="evChiList"></div>
     <button class="btn mini ghost" id="addEvChi">＋ Sự kiện chi</button>
   </div>
@@ -785,21 +790,21 @@
 <section id="t5" class="tab">
   <div class="tabMsg"></div>
   <div class="card">
-    <h3>Thu nhập hằng tháng (chưa gồm lương hưu)</h3>
-    <div class="hint" style="margin:-4px 0 10px;">Nhập thu nhập theo giá hôm nay, không nhập lại tiền thuê BĐS và lương hưu. Mức tăng đã bao gồm lạm phát (0% giữ nguyên số tiền). Khi nghỉ làm, thêm mốc 0 đ.</div>
+    <h3>Thu nhập hằng tháng (lương hưu hệ thống tự tính)</h3>
+    <div class="hint" style="margin:-4px 0 10px;">Nhập thu nhập đi làm theo giá hôm nay. Các mốc dùng tháng bắt đầu ở Tab 1 và mức tăng 0% giữ nguyên số tiền. Khi nghỉ làm, thêm mốc 0 đ. Mô phỏng tự cộng tiền thuê từ Tab 2 và lương hưu từ Tab 4.</div>
     <div class="milestone-scroll" id="investmentList"></div>
     <button class="btn mini ghost" id="addInc">＋ Thêm mốc thu nhập</button>
   </div>
   <div class="card">
     <div class="cardheadrow"><h3>Phân bổ tài sản mục tiêu theo giai đoạn</h3><button type="button" class="btn mini ghost" id="syncAllocIncome" title="Thêm mốc phân bổ trùng mốc thu nhập, xóa mốc phân bổ không trùng; giữ mốc năm 0. Mốc mới lấy tỷ lệ từ mốc trước.">⟳ Đồng bộ theo thu nhập</button></div>
-    <div class="allocation-settings"><div><label for="lifeReview">Xem xét cân bằng mỗi</label><select id="lifeReview"><option value="1">1 tháng</option><option value="3">3 tháng</option><option value="6">6 tháng</option><option value="12">1 năm</option></select></div><div class="hint balance-explain">Mô hình cân bằng cả tài sản thanh khoản hiện có ở Tab 2 và tiền dư trong tương lai theo tỷ lệ mục tiêu.</div></div>
+    <div class="allocation-settings"><div><label for="lifeReview">Xem xét cân bằng mỗi</label><select id="lifeReview" class="numeric-value"><option value="1">1 tháng</option><option value="3">3 tháng</option><option value="6">6 tháng</option><option value="12">1 năm</option></select></div><div class="hint balance-explain">Mô hình cân bằng cả tài sản thanh khoản hiện có ở Tab 2 và tiền dư trong tương lai theo tỷ lệ mục tiêu.</div></div>
     <p class="hint">MMF dự phòng chi hiện tại và các kỳ nợ sắp đến. Chia phần còn lại theo tỷ lệ bên dưới. “Đồng bộ theo thu nhập” thêm mốc còn thiếu và xóa mốc không trùng với thu nhập.</p>
     <div class="milestone-scroll" id="allocationList"></div>
     <button class="btn mini ghost" id="addAllocation">＋ Thêm mốc phân bổ</button>
   </div>
   <div class="card event-card illustrated">
     <h3>Sự kiện thu lớn</h3>
-    <div class="hint">Nhập tiền thưởng, thừa kế theo giá hôm nay. Tháng thu và số tiền sau lạm phát sẽ tự cập nhật. Ghi tiền bán nhà ở mục 2.</div>
+    <div class="hint">Nhập tiền thưởng, thừa kế theo giá hôm nay. Khoản thu phát sinh một lần vào cuối tháng tương ứng với tháng bắt đầu ở Tab 1. Ghi tiền bán nhà ở Tab 2.</div>
     <div id="evThuList"></div>
     <button class="btn mini ghost" id="addEvThu">＋ Sự kiện thu</button>
   </div>
@@ -819,36 +824,16 @@
       </div>
       <div class="hint">Tiền gửi được chia kỳ hạn theo lịch chi sắp tới. Phần còn lại gửi 12 tháng. Rút trước hạn sẽ mất lãi kỳ này trên phần rút.</div>
     </fieldset>
-    <div class="cmp-ranges" style="margin:0;">
-      <fieldset class="cmp-range span2">
-        <legend>Quỹ đầu tư — lãi hiệu dụng (%/năm)</legend>
-        <div class="cmp-range-pair">
-          <label for="rMMF">Quỹ MMF<input type="text" inputmode="decimal" class="num" id="rMMF" value="5"></label>
-          <label for="rTP">Quỹ Trái phiếu<input type="text" inputmode="decimal" class="num" id="rTP" value="7"></label>
-        </div>
-        <div class="cmp-range-pair" style="margin-top:8px;">
-          <label for="tpEarlyFee">Phí rút trái phiếu sớm (%)<input type="text" inputmode="decimal" class="num" id="tpEarlyFee" value="2"></label>
-          <label for="tpMinMonths">Miễn phí sau (tháng)<input type="text" inputmode="numeric" class="num" id="tpMinMonths" value="12"></label>
-        </div>
-        <div class="hint">Lãi nhập gốc mỗi tháng. Nhập thời hạn và phí rút sớm theo biểu phí quỹ.</div>
-      </fieldset>
-      <fieldset class="cmp-range">
-        <legend>Vàng (%)</legend>
-        <div class="cmp-range-pair">
-          <label for="goldSpread">Chênh lệch mua–bán<input type="text" inputmode="decimal" class="num" id="goldSpread" value="2"></label>
-        </div>
-        <div class="hint">Giá bán lại = giá mua (Tab 2) × (1 − %); Giá trị vàng tính theo giá bán lại.</div>
-      </fieldset>
-    </div>
-    <fieldset class="cmp-range" style="margin:12px 0 0;">
-      <legend>Phí Quỹ Cổ phiếu/ETF (% mỗi lệnh)</legend>
-      <div class="cmp-range-pair">
-        <label for="cpBuyFee">Phí mua<input type="text" inputmode="decimal" class="num" id="cpBuyFee" value="0,15"></label>
-        <label for="cpSellFee">Phí bán<input type="text" inputmode="decimal" class="num" id="cpSellFee" value="0,15"></label>
+    <fieldset class="cmp-range">
+      <legend>Lợi suất quỹ và giá vàng</legend>
+      <div class="cmp-range-3">
+        <label for="rMMF">MMF (%/năm)<input type="text" inputmode="decimal" class="num" id="rMMF" value="5"></label>
+        <label for="rTP">Trái phiếu (%/năm)<input type="text" inputmode="decimal" class="num" id="rTP" value="7"></label>
+        <label for="goldSpread">Chênh lệch mua–bán vàng (%)<input type="text" inputmode="decimal" class="num" id="goldSpread" value="2"></label>
       </div>
-      <div class="hint">Nhập theo biểu phí sản phẩm đang dùng. 0% nghĩa là mô phỏng chưa trừ phí; các khoản thuế/phí khác chưa nhập cũng chưa được tính.</div>
     </fieldset>
-    <div class="hint">Mặc định là giả định dài hạn tại Việt Nam. Không tự cập nhật theo ngân hàng.</div>
+    <div class="hint">Phí bán quỹ và thuế TNCN được tính tự động theo thời gian nắm giữ.</div>
+    
   </div>
   <div class="card illustrated market-art">
     <div class="cardheadrow"><h3>Kịch bản lợi suất và lãi vay</h3><button type="button" class="btn mini ghost" id="resetScenarios" aria-label="Reset giá trị mặc định — Kịch bản lợi suất và lãi vay">Reset giá trị mặc định</button></div>
@@ -977,7 +962,7 @@
         <fieldset class="cmp-range"><legend>Ngưỡng tỷ lệ cho cả hai mốc</legend><label for="cmpWinThreshold">Ít nhất (%)<input type="text" inputmode="numeric" class="num" id="cmpWinThreshold" value="70"></label>
           <p class="hint">Chọn 70% nghĩa là cứ 10 trường hợp thì cần ít nhất 7 trường hợp. Bảng tìm riêng tuổi bắt đầu rút gốc và tuổi sổ cạn.</p>
         </fieldset>
-        <fieldset class="cmp-range"><legend>Bước khảo sát</legend><label for="cmpGridStep">Điểm % mỗi bước<select id="cmpGridStep"><option value="0.25">0,25</option><option value="0.5">0,5</option><option value="1">1</option></select></label>
+        <fieldset class="cmp-range"><legend>Bước khảo sát</legend><label for="cmpGridStep">Điểm % mỗi bước<select id="cmpGridStep" class="numeric-value"><option value="0.25">0,25</option><option value="0.5">0,5</option><option value="1">1</option></select></label>
           <p class="hint">Đây là khoảng cách giữa hai mức thử. Từ 4% đến 5%, bước 0,5 sẽ thử 4%, 4,5% và 5%. Bước càng nhỏ, càng có nhiều mức để so sánh.</p>
         </fieldset>
       </div>
@@ -1020,6 +1005,7 @@
     <p><b>Dòng đời.</b> Sau khi nhập Tab 4, đối chiếu các đoạn màu với thời gian làm việc, nghỉ và đóng bảo hiểm xã hội (BHXH). Sửa các giai đoạn còn thiếu ở Tab 4.</p>
   </article>
   <article id="guide-t2" hidden>
+    <p><b>Đã giữ (tháng).</b> Khi có số dư quỹ, nhập số tháng đã giữ vào tháng bắt đầu. Mặc định 24 tháng. Số dư mỗi quỹ được coi là một lô. Nếu mua nhiều đợt, có thể nhập tuổi lô mới nhất để ước tính thận trọng với phí giảm dần.</p>
     <h3>Gia đình đang có gì và còn nợ bao nhiêu?</h3>
     <p>Tab này ghi lại tài sản và nợ lúc bắt đầu, cùng những dự định mua nhà, bán nhà và vay tiền sau này.</p>
     <p>Nhập giá trị hiện có của từng khoản bằng đồng, riêng vàng nhập theo chỉ. Mỗi khoản chỉ ghi một lần. Tỷ lệ % cạnh tên tài sản cho biết phần của nó trong tổng tài sản hiện có, gồm cả nhà đất đã sở hữu. Bạn đặt tỷ lệ mong muốn ở Tab 5.</p>
@@ -1038,6 +1024,7 @@
     <aside>Nếu đến ngày mua, căn nhà giá 2 tỷ và ngân hàng cho vay 1,2 tỷ, bạn cần có 800 triệu còn lại. Xem Tab 7 vào năm mua để biết gia đình có đủ tiền sau khi lo chi tiêu hay không. Nếu thiếu vốn, mô hình bỏ qua giao dịch mua.</aside>
     <p><b>Nợ hiện tại.</b> Nếu đã vay 1 tỷ và trả 300 triệu tiền gốc, nhập dư nợ 700 triệu và số tháng còn lại. Với khoản vay mới, nhập số tiền vay, tháng giải ngân và thời hạn vay.</p>
     <p>Chọn lãi cố định hoặc nhập số tháng hưởng lãi cố định trước khi chuyển sang lãi thả nổi ở Tab 6. Nếu vay cho một bất động sản cụ thể, liên kết khoản vay với tài sản đó. Khi bán, mô hình ưu tiên dùng tiền bán để tất toán nợ.</p>
+    <p>Trong hồ sơ mẫu, “Đất mua có vay” có giá 800 triệu theo giá hôm nay, dự kiến mua vào tháng 1 năm sau và vay 500 triệu trong 120 tháng. Lãi cố định 8%/năm trong 12 kỳ trả đầu, sau đó dùng đường lãi thả nổi ở Tab 6. Khi mua, mô hình dùng tiền giải ngân và phần vốn tự có để trả giá mua tại tháng đó.</p>
     <aside>Ví dụ vay mới từ 07/2027 trong 10 năm, lãi cố định 2 năm đầu. Nhập thời hạn 120 tháng, chọn “Cố định → Thả nổi” và nhập 24 tháng cố định. Kỳ trả đầu vào 08/2027. Với khoản vay đang trả, chỉ nhập số tháng còn lại. Nhập 0 tháng cố định nếu đã thả nổi.</aside>
   </article>
   <article id="guide-t4" hidden>
@@ -1047,15 +1034,17 @@
     <aside><b>Một mốc có hiệu lực từ tháng nào?</b> Nếu bắt đầu vào 07/2026, mốc năm thứ 2 áp dụng từ 07/2028 và tiếp tục mỗi tháng đến mốc kế tiếp của cùng nhóm. Nếu không có mốc mới, mức đó áp dụng đến cuối kế hoạch. Mỗi mốc ghi tổng mới của nhóm.</aside>
     <h3>Chi tiêu theo lạm phát</h3>
     <p>Nhập tỷ lệ tăng giá dự kiến mỗi năm. Ở năm 0, cộng tiền ăn, đi lại, sinh hoạt mỗi tháng theo giá hôm nay. Phần mềm tự tính số tiền tương lai. Ví dụ 20 triệu với lạm phát 5% sẽ thành 21 triệu sau một năm.</p>
+    <p>Bấm <b>＋ Mốc chi tiêu</b> để thêm ở năm kế tiếp sau mốc cuối. Ví dụ, nếu mốc cuối là năm thứ 18, dòng mới hiện ở cuối bảng tại năm thứ 19. Bạn có thể sửa năm trên dòng đó.</p>
+    <p>Hồ sơ mẫu lần lượt dùng 10, 20, 25, 35 và 18 triệu đồng/tháng theo giá hiện tại tại các mốc năm thứ 0, 10, 12, 17 và 18. Cột “Tương lai” tự quy đổi từng mức theo lạm phát.</p>
     <p>Khi con tự lập ở năm thứ 5, nếu gia đình dự kiến chỉ cần mức sống tương đương 15 triệu hôm nay, thêm mốc năm 5 và nhập 15 triệu. Cột “Tương lai” đã tính cả 5 năm tăng giá. Từ đó chi phí tiếp tục tăng theo lạm phát. Nếu ngừng cả nhóm, thêm mốc 0 đồng.</p>
     <h3>Chi phí cố định</h3>
     <p>Nhập số tiền cố định mỗi tháng. Lạm phát không làm thay đổi số này. Ví dụ đóng bảo hiểm 2 triệu/tháng trong 5 năm, nhập 2 triệu ở năm 0 và <b>thêm mốc 0 đồng ở năm thứ 5</b> để dừng. Nếu còn khoản khác, ghi tổng còn phải đóng mỗi tháng từ mốc đó.</p>
     <aside><b>Thử kiểm tra một tháng.</b> Nếu sinh hoạt 15 triệu và bảo hiểm cố định 2 triệu, năm đầu cần 17 triệu/tháng. Với lạm phát 4%, năm sau cần 15,6 triệu cộng 2 triệu, tức 17,6 triệu/tháng. Tiền trả nợ được cộng riêng.</aside>
     <h3>Lịch trả nợ dự kiến</h3>
-    <p>Xem số tiền trả cả gốc và lãi lấy từ Tab 2. Để ý các tháng bắt đầu vay, chuyển sang lãi thả nổi và hết nợ. Nếu số tiền chưa đúng, kiểm tra khoản vay ở Tab 2 và lãi vay ở Tab 6. Tránh cộng lại tiền trả nợ vào chi phí cố định.</p>
+    <p>Nhập hoặc sửa khoản vay ở Tab 2. Mục <b>Lịch trả nợ dự kiến</b> tự hiện số tiền dự kiến trả cả gốc và lãi, tháng trả đầu, tháng chuyển lãi thả nổi và tháng hết nợ. Kết quả mô phỏng ghi tiền trả nợ ở cột <b>Trả nợ/tháng</b> của Tab 7. Chỉ nhập mỗi khoản vay một lần ở Tab 2.</p>
     <h3>Sự kiện chi lớn</h3>
-    <p class="trail-guide">Nhập “Năm thứ” để xem cột “Tháng/năm” tự cập nhật. Ví dụ, bắt đầu 07/2026 và nhập 2 thì khoản chi phát sinh cuối tháng 07/2028.</p>
-    <p>Bấm <b>＋ Sự kiện chi</b>, nhập năm thứ, tên và số tiền theo giá hôm nay. Ví dụ sửa nhà sau 3 năm, nhập 3 và 100 triệu nếu sửa hôm nay tốn 100 triệu. Ứng dụng cộng lạm phát và trừ tiền một lần vào cuối tháng tương ứng. Khoản này tự kết thúc sau lần chi.</p>
+    <p class="trail-guide">Cột “Năm” tự cập nhật theo “Năm thứ”. Ví dụ, bắt đầu 12/2026 và nhập 2 thì cột hiện 2028, khoản chi phát sinh cuối tháng 12/2028.</p>
+    <p>Bấm <b>＋ Sự kiện chi</b> để thêm dòng cuối bảng, mặc định ở năm thứ kế tiếp sau sự kiện chi cuối. Bạn có thể sửa năm, tên và số tiền theo giá hôm nay. Ví dụ sửa nhà sau 3 năm, nhập 3 và 100 triệu nếu sửa hôm nay tốn 100 triệu. Ứng dụng cộng lạm phát và trừ tiền một lần vào cuối tháng tương ứng.</p>
   </article>
   <article id="guide-t3" hidden>
     <h3>Mỗi người sẽ nhận lương hưu từ khi nào và được bao nhiêu?</h3>
@@ -1065,12 +1054,14 @@
     <h3>Chép từng giai đoạn từ VssID</h3>
     <p><b>1.</b> Đăng nhập VssID, vào <b>Quản lý cá nhân → Quá trình tham gia → BHXH</b>. Mở chi tiết từng giai đoạn để xem tháng bắt đầu, tháng cuối, đơn vị và mức lương hoặc thu nhập làm căn cứ đóng.</p>
     <p><b>2.</b> Đối chiếu với các dòng đã có. Bấm <b>＋ Thêm giai đoạn đóng</b> cho mỗi khoảng còn thiếu. Nhập “Từ tháng/năm” và “Đến tháng/năm” theo dạng 01/2020. Cả hai tháng đều được tính. Nếu mức lương thay đổi, tách thành dòng mới.</p>
-    <p><b>3.</b> Ở “Làm việc tại”, chọn nhóm doanh nghiệp, nhà nước/sự nghiệp hoặc tự nguyện phù hợp với hồ sơ. Với khoảng nghỉ không đóng, chọn nhóm nghỉ. Ở “Lương đóng BHXH”, chép mức làm căn cứ đóng trên VssID. Tiền bị trừ từ lương hằng tháng là khoản khác.</p>
+    <p><b>3.</b> Ở “Làm việc tại”, chọn <b>Doanh nghiệp</b>, <b>NN/Sự nghiệp</b> hoặc <b>Tự nguyện</b> theo hồ sơ. Ở “Lương đóng BHXH”, chép mức làm căn cứ đóng trên VssID. Tiền bị trừ từ lương hằng tháng là khoản khác.</p>
+    <p>Không cần thêm dòng <b>Nghỉ</b>. Chỉ thêm nếu muốn đánh dấu khoảng nghỉ để lưu ý trên Dòng đời ở Tab 1. Ví dụ, nếu đóng đến 06/2020 rồi đóng lại từ 01/2021, chỉ nhập hai giai đoạn đóng. Ứng dụng bỏ qua khoảng 07–12/2020 khi cộng số tháng BHXH.</p>
     <aside>Ví dụ VssID ghi 01/2020 đến 06/2020 mức 8 triệu, từ 07/2020 đến 12/2020 mức 9 triệu. Nhập hai dòng, mỗi dòng 6 tháng. Đặt tăng lương 0% cho từng dòng đã biết mức đóng. Kiểm tra tổng là 12 tháng.</aside>
     <p><b>4.</b> So tổng thời gian đã đóng với VssID trước khi thêm dự kiến tương lai. Chỉ để trống tháng kết thúc nếu muốn tính tiếp đến tuổi nghỉ hưu. Dùng “Tăng lương %/năm” để dự kiến mức đóng sau này. Cột “Sau bù trượt giá” do ứng dụng quy đổi.</p>
     <h3>Chọn số tiền hưu để đưa vào kế hoạch</h3>
     <p>Kiểm tra số tháng của từng người. Ứng dụng cần ít nhất 180 tháng đóng để tự tính mức hưu. Nếu một dòng kéo dài đến khi nghỉ hưu, tổng số tháng có thể gồm cả thời gian dự kiến trong tương lai.</p>
-    <p>Bấm <b>Tính hưu từ giai đoạn đóng</b> khi đã có đủ dữ liệu. Nếu đã có dự tính riêng, nhập mức hưu theo giá hiện tại, tháng bắt đầu nhận và tỷ lệ tăng mỗi năm. Kiểm tra lại số dùng trong phần Lương hưu.</p>
+    <p>Khi sửa giai đoạn đóng, mức hưu tự cập nhật nếu lịch hợp lệ và có đủ 180 tháng. Ví dụ, tổng 179 tháng thì ô mức hưu tự tính để trống. Sửa lịch lên đủ 180 tháng thì số tiền tự hiện.</p>
+    <p>Nếu đã có dự tính riêng, nhập mức hưu theo giá hiện tại, tháng bắt đầu nhận và tỷ lệ tăng mỗi năm. Sau khi nhập tay, bấm <b>Dùng mức hưu tự tính</b> để trở lại mức tính từ lịch đóng.</p>
     <aside>“Giá hiện tại” cho biết sức mua hôm nay. “Khi bắt đầu nhận” là số tiền dự tính lúc về hưu. Mức tăng hưu hằng năm áp dụng sau mỗi 12 tháng hưởng.</aside>
     <p><b>Ví dụ nhập tay.</b> Nếu dự tính nhận mức tương đương 6 triệu hôm nay từ tháng 8 năm 2040, nhập 6.000.000, năm 2040, tháng 8. Với mức tăng 5%, sau 12 tháng, khoản nhận mới bằng số tiền tháng đầu nhân 1,05. Kiểm tra số tiền lúc bắt đầu nhận trước khi xem Tab 7.</p>
     <p>Xem bảng gia đình để biết khi nào từng người bắt đầu nhận. Tránh cộng đồng thời hai quyền lợi cho cùng thời gian đóng.</p>
@@ -1081,6 +1072,8 @@
     <p>Tab này có hai lịch riêng. Lịch thu nhập cho biết mỗi tháng gia đình nhận bao nhiêu tiền. Lịch phân bổ cho biết bạn muốn giữ bao nhiêu tiền dự phòng và đầu tư phần còn lại thế nào.</p>
     <h3>Thu nhập hằng tháng</h3>
     <p>Bấm <b>＋ Thêm mốc thu nhập</b>. Nhập năm thứ, tên giai đoạn, tổng thu nhập công việc mỗi tháng theo giá hôm nay và mức tăng mỗi năm. Mốc năm 0 bắt đầu ngay. Mỗi mốc mới thay tổng cũ từ tháng đó đến mốc tiếp theo. Khi cả nhà nghỉ làm, thêm mốc 0 đồng. Tiền thuê và lương hưu đã được tính riêng.</p>
+    <p>Hồ sơ mẫu có thu nhập đi làm 20 triệu đồng/tháng, tăng 0%/năm. Mốc “Ngừng thu nhập đi làm” nằm ở năm 2044. Nếu tháng bắt đầu là 12/2026, thu nhập đi làm về 0 từ 12/2044. Lương hưu bắt đầu theo mốc riêng ở Tab 4, trong mẫu là 01/2052.</p>
+    <p>Có thể thêm thu nhập đi làm sau tuổi hưu. Mô phỏng cộng khoản thu mới với lương hưu đang hưởng, gồm cả mức tăng hưu sau mỗi 12 tháng hưởng.</p>
     <aside>Giả sử từ năm thứ 2 bạn làm bán thời gian, lương tương đương 20 triệu hôm nay. Nếu nhập tăng 5%/năm, cột tương lai hiện 22,05 triệu khi bắt đầu mốc đó. Phần mềm tính từ tháng gốc. Tỷ lệ này đã gồm lạm phát. Nhập 0% thì số tiền vẫn là 20 triệu.</aside>
     <h3>Phân bổ tài sản mục tiêu theo giai đoạn</h3>
     <p>Chọn số tháng dự phòng MMF. Mô hình giữ tiền cho chi tiêu hiện tại và các kỳ nợ sắp đến trong khoảng đó. Chia phần còn lại cho tiết kiệm, trái phiếu, cổ phiếu và vàng sao cho tổng bằng 100%.</p>
@@ -1093,18 +1086,18 @@
     <p><b>Xem xét cân bằng mỗi.</b> Có thể bắt đầu với 12 tháng để hạn chế giao dịch. Thử 6 tháng nếu muốn kiểm tra tỷ trọng thường xuyên hơn. So số lần mua bán và phí ở Tab 7. Tiền dư vẫn có thể đầu tư mỗi tháng và mốc phân bổ mới được xét ngay.</p>
     <p><b>Đồng bộ theo thu nhập</b> thêm mốc phân bổ trùng mốc thu nhập và xóa các mốc riêng ngoài năm 0 (có hỏi lại trước khi xóa). Nếu muốn đổi cách đầu tư trước khi nghỉ việc, hãy giữ hai lịch riêng.</p>
     <h3>Sự kiện thu lớn</h3>
-    <p class="trail-guide">Nhập “Năm thứ” để xem cột “Tháng/năm” tự cập nhật. Ví dụ, bắt đầu 07/2026 và nhập 2 thì khoản thu phát sinh cuối tháng 07/2028.</p>
-    <p>Bấm <b>＋ Sự kiện thu</b>, nhập năm thứ, tên và số tiền theo giá hôm nay. Ví dụ nhận thưởng một lần sau 2 năm, nhập 2 và 50 triệu. Với lạm phát 5%, ứng dụng cộng khoảng 55,1 triệu vào cuối tháng tương ứng. Tiền bán nhà đã được tính ở Tab 2.</p>
+    <p class="trail-guide">Cột “Năm” tự cập nhật theo “Năm thứ”. Ví dụ, bắt đầu 12/2026 và nhập 2 thì cột hiện 2028, khoản thu phát sinh cuối tháng 12/2028.</p>
+    <p>Bấm <b>＋ Sự kiện thu</b> để thêm dòng cuối bảng, mặc định ở năm thứ kế tiếp sau sự kiện thu cuối. Bạn có thể sửa năm, tên và số tiền theo giá hôm nay. Ví dụ nhận thưởng một lần sau 2 năm, nhập 2 và 50 triệu. Với lạm phát 5%, ứng dụng cộng khoảng 55,1 triệu vào cuối tháng tương ứng. Tiền bán nhà được tính ở Tab 2.</p>
   </article>
   <article id="guide-t6" hidden>
     <h3>Tiền sinh lời thế nào, vay tốn bao nhiêu và thị trường biến động ra sao?</h3>
     <p>Ở đây bạn đặt lãi suất, chi phí và diễn biến từng năm. Tab 7 dùng chính các đường bạn đang thấy để tính tài sản gia đình. Bạn có thể thay một giả định rồi quay lại Tab 7 xem kết quả thay đổi thế nào.</p>
     <h3>1. Nhập lãi suất và chi phí giao dịch</h3>
     <p><b>Tiết kiệm.</b> Nhập lãi suất năm cho ba nhóm kỳ hạn 1–5, 6–11 và 12 tháng. Ví dụ lãi 6%/năm, gửi 100 triệu trong 6 tháng thì lãi 3 triệu. Mô hình chia sổ theo lịch cần tiền sắp tới, phần còn lại gửi 12 tháng. Nếu rút sớm, phần rút mất lãi kỳ đó.</p>
-    <p><b>MMF và trái phiếu.</b> Nhập lợi suất cả năm. Lãi được cộng vào vốn mỗi tháng. Nếu quỹ trái phiếu thu phí 2% khi giữ chưa đủ 12 tháng, nhập 2 ở ô phí và 12 ở ô miễn phí. Bán phần chứng chỉ trị giá 10 triệu trong thời gian chịu phí sẽ mất 200.000 đồng.</p>
+    <p><b>MMF và trái phiếu.</b> Nhập lợi suất cả năm. Lãi được cộng vào vốn mỗi tháng. MMF được coi là tiền dự phòng không mất phí.</p>
     <p><b>Vàng.</b> Nếu mua 10 triệu một chỉ và bán lại ngay được 9,8 triệu thì nhập 2 vào ô chênh lệch mua–bán. Giá mua một chỉ lấy từ Tab 2.</p>
-    <p><b>Cổ phiếu/ETF.</b> Nhập riêng phí mua và phí bán theo từng lệnh. Phí 0,15% trên giao dịch 100 triệu tương ứng 150.000 đồng. Nhập 0 nếu muốn thử trường hợp miễn phí.</p>
-    <aside><b>Cách nhập phần trăm.</b> Lãi 7,5%/năm thì nhập 7,5. Phí 0,15% mỗi lần bán thì nhập 0,15. Lãi ngân hàng tính theo năm, phí mua bán tính trên giá trị từng giao dịch.</aside>
+    <p><b>Phí quỹ giả định.</b> Mua miễn phí. Trái phiếu bán trước 12 tháng mất 1%, sau đó miễn phí. Cổ phiếu bán trước 12 tháng mất 1,5%, từ 12 đến dưới 24 tháng mất 0,5%, sau đó miễn phí. Cả nhóm cổ phiếu/ETF dùng giả định của quỹ mở. Mô hình bán lô cũ trước.</p>
+    <p><b>Thuế TNCN.</b> Tính 0,1% giá trị bán. Từ 07/2026, lô giữ đủ 24 tháng được miễn. Ví dụ bán 100 triệu quỹ cổ phiếu sau 15 tháng mất 500.000 đồng phí và 100.000 đồng thuế, nhận 99,4 triệu.</p>
     <h3>2. Đọc và chỉnh đường lợi suất</h3>
     <p>Vàng, cổ phiếu và bất động sản có biểu đồ riêng. Mỗi điểm biểu thị mức tăng hoặc giảm trong một năm tính từ tháng gốc. Điểm dưới 0% là năm mất giá. Đường giá trị cho thấy kết quả tích lũy qua nhiều năm. Tiền thuê nhà được tính riêng ở Tab 2.</p>
     <p><b>Tăng trưởng kỳ vọng</b> là mức tăng bình quân theo lãi kép mà bạn muốn thử trong dài hạn. <b>Độ lệch chuẩn</b> cho biết mức độ thất thường. Đặt 20% vẫn có thể có năm tăng hoặc giảm hơn 20%.</p>
@@ -1112,6 +1105,7 @@
     <p>Trên màn hình hẹp, “Kỳ vọng” là tăng trưởng kỳ vọng mỗi năm, “Độ lệch” là độ lệch chuẩn và tỷ lệ cạnh tên tài sản là kết quả của kịch bản. Bấm <b>⟳ Tạo kịch bản mới</b> (nút <b>⟳</b> trên điện thoại) để thay diễn biến các năm của biểu đồ đó. Dùng chuột kéo một điểm để chỉnh riêng một năm. Trên điện thoại, chạm để xem chi tiết điểm gần nhất. Giữ điểm khoảng 350 ms đến khi viền sáng lên, rồi kéo lên hoặc xuống. Vuốt ngay để cuộn trang. Thử cho cổ phiếu giảm vào năm đầu nghỉ hưu, rồi mở năm đó ở Tab 7 xem gia đình phải rút tiền từ đâu. Tạo lại kịch bản sẽ thay các điểm đã chỉnh.</p>
     <p><b>Thử so sánh hai năm.</b> Nếu tháng gốc là 07/2026, điểm năm 0 ứng với 07/2026 đến hết 06/2027. Khi kéo điểm đó xuống −10%, cả năm giảm 10%. Mở Tab 7 để xem giá trị từng tháng, vì tiền mua thêm hoặc rút ra cũng làm số dư thay đổi.</p>
     <h3>3. Thử lãi vay thả nổi</h3>
+    <p>Hồ sơ mẫu có sẵn một kịch bản lãi thả nổi cho từng năm mô phỏng, sinh với mức trung tâm 12% và biên độ 4 điểm phần trăm. Khoản vay mua đất mẫu dùng đường này từ kỳ trả thứ 13.</p>
     <p>Nhập mức trung tâm và biên độ (± điểm %) rồi bấm <b>⟳ Tạo kịch bản mới</b>. Mức 8% với dao động 2 điểm phần trăm tạo lãi từ 6% đến 10%. Có thể kéo điểm để sửa từng năm. Các khoản vay dùng chung đường này khi hết kỳ lãi cố định. Xem tiền trả mỗi tháng ở Tab 3.</p>
     <p><b>Reset giá trị mặc định</b> áp dụng cho nhóm có nút đó. Các giá trị ban đầu là giả định của ứng dụng. Hãy đối chiếu với hợp đồng và biểu phí của bạn.</p>
   </article>
@@ -1217,23 +1211,23 @@
 <script src="core/pension.js?v=20261220-51"></script>
 <script src="core/compare.js?v=20261219-31"></script>
 <script src="core/debt.js?v=20261218-29"></script>
-<script src="core/simulation.js?v=20261219-10"></script>
+<script src="core/simulation.js?v=20261220-fees3"></script>
 <script src="core/strategy.js?v=20261219-31"></script>
 <script src="core/series.js?v=20261219-32"></script>
 <script src="core/profiles.js"></script>
-<script src="state/defaults.js?v=20261220-40"></script>
-<script src="state/persist.js?v=20261220-48"></script>
-<script src="ui/common.js?v=20261220-46"></script>
-<script src="ui/setup.js?v=20261220-1"></script>
-<script src="ui/debt.js?v=20261220-1"></script>
-<script src="ui/bhxh.js?v=20261220-51"></script>
+<script src="state/defaults.js?v=20261220-fees3-year"></script>
+<script src="state/persist.js?v=20261220-fees3"></script>
+<script src="ui/common.js?v=20261220-58"></script>
+<script src="ui/setup.js?v=20261220-fees3-events"></script>
+<script src="ui/debt.js?v=20261220-57"></script>
+<script src="ui/bhxh.js?v=20261220-57"></script>
 <script src="ui/investment.js?v=20261220-45"></script>
-<script src="ui/strategy.js?v=20261220-1"></script>
+<script src="ui/strategy.js?v=20261220-57"></script>
 <script src="ui/results.js?v=20261220-45"></script>
 <script src="ui/compare.js?v=20261219-46"></script>
-<script src="ui/profiles.js?v=20261220-48"></script>
-<script src="new2-ui/trail.js?v=20261220-47"></script>
-<script src="ui/app.js?v=20261220-49"></script>
+<script src="ui/profiles.js?v=20261220-53"></script>
+<script src="new2-ui/trail.js?v=20261220-56"></script>
+<script src="ui/app.js?v=20261220-fees3"></script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

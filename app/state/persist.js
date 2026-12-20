@@ -66,7 +66,10 @@ function migrateState(saved){
   Object.keys(result).forEach(function(k){if(saved[k]!==undefined)result[k]=saved[k];});
   ['assets','pensionSimple','seriesMeta','seriesSeeds'].forEach(function(k){result[k]=Object.assign({},defaultState[k],saved[k]||{});});
   // Giữ giả định cũ cho các trường chưa có trong hồ sơ trước đây.
-  result.rates=Object.assign({},defaultState.rates,{mmf:4.5,tk:6.5,tp:6,tkShort:3,tkMedium:4.5,cpBuyFee:0,cpSellFee:0},saved.rates||{});
+  result.rates={mmf:4.5,tk:6.5,tp:6,tkShort:3,tkMedium:4.5};
+  Object.keys(result.rates).forEach(function(k){
+    if(saved.rates&&saved.rates[k]!==undefined)result.rates[k]=saved.rates[k];
+  });
   if(!saved.debtFloatingRates)result.debtFloatingRates=[{fromY:0,rate:8}];
   /* Bản cũ thiếu lãi kỳ hạn ngắn (tkShort/tkMedium) được điền mặc định 3/4,5 qua merge ở trên —
      im lặng, không còn banner (yêu cầu 19/09/2026: bỏ thông báo thay đổi kết quả). */

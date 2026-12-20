@@ -15,9 +15,8 @@ function readInputs(){
   state.goldChi=numVal($('goldChi'));
   state.goldPrice=moneyVal($('goldPrice'));
   state.goldSpread=numVal($('goldSpread'));   /* chênh lệch % nhập ở Tab 6 · Lợi suất — giá bán lại tự tính, không nhập tay */
-  state.rates={mmf:numVal($('rMMF')),tk:numVal($('rTK')),tp:numVal($('rTP')),tkShort:numVal($('rTKShort')),tkMedium:numVal($('rTKMedium')),
-    tpEarlyFee:numVal($('tpEarlyFee')),tpMinMonths:numVal($('tpMinMonths')),
-    cpBuyFee:numVal($('cpBuyFee')),cpSellFee:numVal($('cpSellFee'))};
+  state.fundAge={tp:numVal($('tpAge')),cp:numVal($('cpAge'))};
+  state.rates={mmf:numVal($('rMMF')),tk:numVal($('rTK')),tp:numVal($('rTP')),tkShort:numVal($('rTKShort')),tkMedium:numVal($('rTKMedium'))};
   state.sellRule=$('sellRule').value;
   state.pensionMode='simple';
   /* Hai giai đoạn (bàn giao 10/09/2026): không ghi đè cả object — giữ amountSource/amountBasis.
@@ -387,7 +386,20 @@ function renderEvents(kind, boxId){
    lấn — số liệu gợi ý sẵn, người dùng sửa trực tiếp ngay trên dòng. */
 function newPlot(){ return {id:'property-'+Date.now()+'-'+Math.random().toString(36).slice(2), label:'BĐS '+(state.landPlots.length+1), ownYear:null, area:100, total:2500000000, sellable:false, saleYear:null, salePrice:null, rent:false, rentVnd:0, rentFromYear:null, rentGrowth:2, expenses:[]}; }
 $('addPlot').onclick = function(){ state.landPlots.push(newPlot()); refresh(false); };
-$('addMs').onclick = function(){ var y=1;while(state.milestones.some(function(m){return m.y===y;}))y++;state.milestones.push({y:y, label:'Mốc mới', monthly:10000000}); state.milestones.sort(function(a,b){ return a.y-b.y; }); refresh(false); };
+$('addMs').onclick = function(){
+  var list=state.milestones;
+  var last=list.reduce(function(year,m){return Number.isInteger(m.y)?Math.max(year,m.y):year;},0);
+  if(last>=100){
+    appDialog({title:'Đã tới mốc năm thứ 100',html:'Hãy sửa mốc cuối nếu muốn thay đổi mức chi từ năm đó.',okText:'Đã hiểu'});
+    return;
+  }
+  var added={y:last+1,label:'Mốc mới',monthly:10000000};
+  list.push(added);
+  list.sort(function(a,b){return a.y-b.y;});
+  refresh();
+  var row=$('msList').querySelector('[data-o="'+objToken(added)+'"]');
+  if(row)requestAnimationFrame(function(){row.scrollIntoView({block:'nearest'});});
+};
 /* Khoản cố định mới mặc định 0 đ nằm SAU mốc cuối cùng của nhóm — đúng quy ước "thêm mốc 0 ở cuối để
    kết thúc khoản" (mốc có hiệu lực từ đầu năm thứ của nó); số tiền thật người dùng tự sửa. */
 $('addFixedMs').onclick = function(){
@@ -395,5 +407,18 @@ $('addFixedMs').onclick = function(){
   var y = Math.max(0, last+1); while(arr.some(function(m){return m.y===y;}))y++;
   arr.push({y:y, label:'Khoản cố định', monthly:0}); arr.sort(function(a,b){ return a.y-b.y; }); refresh(false);
 };
-$('addEvChi').onclick = function(){ state.events.push({y:5, kind:'chi', label:'Sự kiện chi', amount:100000000}); state.events.sort(function(a,b){ return a.y-b.y; }); refresh(false); };
-$('addEvThu').onclick = function(){ state.events.push({y:5, kind:'thu', label:'Thu lớn', amount:200000000}); state.events.sort(function(a,b){ return a.y-b.y; }); refresh(false); };
+function addEventRow(kind){
+  var isExpense=kind==='chi';
+  var last=state.events.reduce(function(year,e){
+    return e.kind===kind&&Number.isInteger(e.y)?Math.max(year,e.y):year;
+  },-1);
+  var added={y:last<0?5:Math.min(last+1,100),kind:kind,
+    label:isExpense?'Sự kiện chi':'Thu lớn',amount:isExpense?100000000:200000000};
+  state.events.push(added);
+  state.events.sort(function(a,b){return a.y-b.y;});
+  refresh();
+  var row=$(isExpense?'evChiList':'evThuList').querySelector('[data-o="'+objToken(added)+'"]');
+  if(row)requestAnimationFrame(function(){row.scrollIntoView({block:'nearest'});});
+}
+$('addEvChi').onclick = function(){addEventRow('chi');};
+$('addEvThu').onclick = function(){addEventRow('thu');};

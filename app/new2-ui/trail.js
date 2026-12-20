@@ -65,12 +65,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (field) {
           const date = NOW + Math.round(state.events[field.dataset.i].y * 12);
           const output = document.createElement('output');
-          output.setAttribute('aria-label', 'Tháng/năm');
-          output.textContent = String(date % 12 + 1).padStart(2, '0') + '/' + Math.floor(date / 12);
-          cell.innerHTML = '<span class="event-mobile-label">Tháng/năm</span>';
+          output.setAttribute('aria-label', 'Năm');
+          output.title = field.title;
+          output.textContent = Math.floor(date / 12);
+          cell.innerHTML = '<span class="event-mobile-label">Năm</span>';
           cell.append(output);
         } else {
-          cell.textContent = 'Tháng/năm';
+          cell.textContent = 'Năm';
         }
         row.firstElementChild.after(cell);
       }

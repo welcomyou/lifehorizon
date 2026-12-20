@@ -20,7 +20,7 @@ function fresh(years=2){
   Object.assign(plan.stages[0],{method:'bucket',reserveMonths:12,emergencyMonths:0,minMonths:6,refillMonths:12,
     weights:{tk:0,tp:100,cp:0,gold:0}});
   Object.assign(s,{simYears:years,investmentPlan:plan,periods:[],incomePeriods:[],events:[],infl:0,
-    assets:{mmf:0,tk:0,tp:0,cp:0},goldChi:0,goldPrice:1e7,goldSpread:0,landPlots:[],
+    assets:{mmf:0,tk:0,tp:0,cp:0},goldChi:0,goldPrice:1e7,goldSpread:0,landPlots:[],debts:[],
     rates:{mmf:0,tk:0,tp:0,tkShort:0,tkMedium:0},milestones:[{y:0,monthly:0}],
     pensionSimple:{amount:0,startYear:2100,startMonth:1,growth:0},series:{gold:Array(years*12).fill(0),cp:Array(years*12).fill(0),land:Array(years*12).fill(0)}});
   return c;

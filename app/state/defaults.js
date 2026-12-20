@@ -1,7 +1,7 @@
 'use strict';
 /* [state/defaults.js] Định nghĩa trạng thái mặc định (schemaVersion 12 — sinh lãi vay thả nổi) + NOW = tháng gốc mô phỏng.
    Global định nghĩa ở đây: state, defaultState, NOW (setNow neo NOW để kiểm thử).
-   Chỉ state/persist.js (loadState) được gán lại toàn cục `state`; UI ghi state qua readInputs/handler. */
+   defaultState cũng dùng để đọc các hồ sơ thiếu trường. Dữ liệu minh họa chỉ thêm khi tạo hồ sơ từ mẫu. */
 var NOW = (function(){ var d = new Date(); return d.getFullYear()*12 + d.getMonth(); })(); // tháng hiện tại (tự động)
 function setNow(idx){ NOW = idx; if(typeof state!=='undefined')state.startMonth=idx; } // dùng cho kiểm thử: neo NOW về một tháng cố định
 
@@ -22,9 +22,7 @@ var state = {
     {from:'2020-07', to:'2026-09', type:'nn', bh:9000000,  growth:3},
     {from:'2027-01', to:'',        type:'dn', bh:20000000, growth:6}
   ],
-  /* Tab 5 — thu nhập thực nhận theo PHA (theo năm, chỉ tương lai). Tiền dư/thiếu do CHIẾN LƯỢC
-     ĐẦU TƯ ở Tab 6 xử lý (đợt 14 đã xóa tỷ lệ phân bổ của từng pha). Mặc định KHÔNG có pha nào —
-     mọi dòng thu nhập do người dùng tự nhập. */
+  /* Pha thu nhập cũ để đọc hồ sơ. Thu nhập của hồ sơ mẫu nằm trong lifePlan (Tab 5). */
   incomePeriods:[],
   milestones:[
     {y:0,  label:'Độc thân',   monthly:9000000},
@@ -42,6 +40,7 @@ var state = {
     {y:32, kind:'chi', label:'Vốn con 1', amount:500000000},
     {y:37, kind:'chi', label:'Vốn con 2', amount:500000000}
   ],
+  fundAge:{tp:24,cp:24},
   assets:{mmf:150000000, tk:50000000, tp:200000000, cp:300000000},
   goldChi:4, goldPrice:14000000,
   /* Bất động sản (v8 — mọi số theo GIÁ HIỆN TẠI tại tháng gốc): mỗi BĐS một khung gồm
@@ -59,7 +58,7 @@ var state = {
   debts:[],
   debtFloatingRates:[{fromY:0,rate:12}],
   debtRateGenerator:{center:12,swing:4},
-  rates:{mmf:5, tk:7.5, tp:7, tkShort:4.5, tkMedium:6.5, tpEarlyFee:2, tpMinMonths:12, cpBuyFee:0.15, cpSellFee:0.15},
+  rates:{mmf:5, tk:7.5, tp:7, tkShort:4.5, tkMedium:6.5},
   seriesMeta:{gold:{cagr:.07,sigma:.15},cp:{cagr:.09,sigma:.24},land:{cagr:.06,sigma:.12}},
   series:{gold:[], cp:[], land:[]},
   seriesV:MODEL_VERSION, /* giữ nguyên các chuỗi tháng đã lưu khi nâng cấp */
@@ -83,3 +82,47 @@ var state = {
 state.lifePlan=newLifePlan(NOW);
 state.lifePlanArchive=null;
 var defaultState=JSON.parse(JSON.stringify(state));
+
+var samplePeriods=defaultState.periods.map(function(p){return Object.assign({},p,{growth:p.to?p.growth:0});});
+var samplePension=pensionFromPeriods({birthYear:defaultState.birthYear,gender:defaultState.gender,periods:samplePeriods});
+
+function createSampleState(start){
+  var sample=JSON.parse(JSON.stringify(defaultState));
+  sample.startMonth=start;
+  sample.investmentPlan=newInvestmentPlan(start);
+  sample.lifePlan=newLifePlan(start);
+  sample.periods=JSON.parse(JSON.stringify(samplePeriods));
+  sample.milestones=[
+    {y:0,label:'Độc thân',monthly:10000000},
+    {y:10,label:'Lấy vợ',monthly:20000000},
+    {y:12,label:'Có con 1',monthly:25000000},
+    {y:17,label:'Có con 2',monthly:35000000},
+    {y:18,label:'Mốc mới',monthly:18000000}
+  ];
+  var debtRate=sample.debtRateGenerator;
+  sample.debtFloatingRates=generateDebtFloatingRates(sample.simYears,debtRate.center,debtRate.swing,sample.scenarioSeed);
+
+  var retirement=retireAgeMonths(sample.birthYear,sample.gender);
+  var stopWorking=(Math.floor(retirement/12)-8)*12+start%12;
+  if(start<stopWorking){
+    var first=sample.lifePlan.rows[0];
+    first.incomeLabel='Thu nhập đi làm';
+    first.income={amount:20000000,growth:0,anchor:start};
+    sample.lifePlan.rows.push({id:'life-retirement',from:stopWorking,label:'Ngừng thu nhập đi làm',
+      income:{amount:0,growth:0,anchor:stopWorking},allocation:null});
+  }
+  if(samplePension){
+    Object.assign(sample.pensionSimple,{startYear:samplePension.startYear,startMonth:samplePension.startMonth,
+      amount:samplePension.p0/pensionFactor(retirement,start,sample.infl),amountSource:'fromPeriods'});
+  }
+
+  var purchaseYear=Math.floor(start/12)+1;
+  sample.landPlots.push({id:'sample-purchased-land',label:'Đất mua có vay',ownYear:purchaseYear,acquisition:'loan',
+    area:100,total:800000000,sellable:false,saleYear:null,salePrice:null,rent:false,rentVnd:0,
+    rentFromYear:null,rentGrowth:0,expenses:[]});
+  sample.debts.push({id:'sample-land-loan',label:'Vay mua đất',startMonth:purchaseYear*12,amount:500000000,
+    termMonths:120,rateMode:'fixed-floating',rate:8,introMonths:12,floatingSpread:0,plotId:'sample-purchased-land'});
+  return sample;
+}
+
+state=createSampleState(NOW);
