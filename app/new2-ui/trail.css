@@ -33,53 +33,55 @@ header .htxt p {margin:0;color:#ceeee6}
 #profileStatus:empty {display:none}
 #profileStatus>* {flex:0 0 auto;max-width:100%}
 #profileStatus .hbtn {white-space:normal;padding:6px 12px}
-/* ===== Thanh điều hướng = BANNER (đợt 101 — màn rộng) =====
+@media(min-width:1161px) {
+  header {flex-wrap:nowrap}
+  #profileBar {flex-wrap:nowrap;max-width:none}
+  #profileSelect {width:clamp(180px,16vw,260px)}
+  #profileActions {flex:none}
+  #profileStatus {flex:0 1 auto;min-width:0;display:block}
+  #profileStatus:empty {display:none}
+  #profileStatus .hbtn {margin-inline-start:8px}
+}
+/* ===== Thanh điều hướng = BANNER (đợt 101, thu gọn đợt 102 — màn rộng) =====
    Trước đây tên mục hiện hai lần: trên thanh tab trắng và trên banner .panorama ngay bên dưới. Nay
    gộp thành MỘT banner, theo đúng cách làm của điện thoại (.stepper: một thanh tranh chứa tên mục
    và mũi tên trước/sau). Banner mint này giữ các mục điều hướng ở TRÁI (thẳng cột với logo ở trên
    và các thẻ bên dưới) và tranh horizon ở PHẢI, áp sát mép phải như banner cũ.
+   - Đợt 102: người dùng bảo "cao quá, chiếm hết không gian" → cao 56–64px (trước 88–104px), nút
+     padding 6px 11px. Tranh thu nhỏ theo nhưng vẫn giữ hai quy tắc dưới đây.
    - Tranh là một ô flex RIÊNG (nav::before) chỉ chiếm chỗ còn dư sau các mục → không bao giờ nằm dưới
      chữ. Màn hẹp dần thì tranh lùi về phải, hết chỗ thì chỉ còn cờ trên đồi.
    - Hai cỡ tranh, chọn theo độ rộng màn hình để mặt trời không bao giờ bị xẻ đôi bởi mép trái:
-     dưới 1510px phóng to chỉ lấy đồi cờ + con đường (mặt trời nằm ngoài khung); từ 1510px có chỗ
-     trọn vẹn nên hiện cả mặt trời + dãy núi như banner cũ.
-   - Giữ position:sticky như thanh tab cũ; cả khối đầu trang thấp hơn trước ~90px (bỏ một hàng).
-   - <h2 id="chapter"> trong .panorama chỉ còn cho trình đọc màn hình (ẩn khỏi mắt). */
+     dưới 1375px phóng to (auto 460%, lấy dải 36%–58% chiều cao cảnh: cờ + đỉnh đồi + con đường,
+     mặt trời nằm ngoài khung); từ 1375px có chỗ trọn vẹn nên hiện cả mặt trời + dãy núi (auto 218%).
+   - Giữ position:sticky như thanh tab cũ. <h2 id="chapter"> trong .panorama chỉ còn cho trình đọc
+     màn hình (ẩn khỏi mắt). */
 nav {
   padding:0 0 0 max(3%,calc((100% - 1560px)/2 + 3%));gap:4px;align-items:center;
-  min-height:clamp(88px,6.5vw,104px);
+  --nav-height:clamp(56px,4.2vw,64px);
+  min-height:var(--nav-height);
   background:linear-gradient(100deg,#d9f5eb,#c5efe6);border-bottom:0;
   box-shadow:0 3px 12px #1037310f;overflow:hidden;
 }
-nav button {flex:none;padding:9px 12px;font-size:14px;border:0;border-radius:10px}
+nav button {flex:none;padding:6px 11px;font-size:14px;border:0;border-radius:9px}
 nav button:hover {background:#ffffffa6}
 nav button.active {background:#086e65;color:white}
 nav::before {
   content:"";order:1;flex:1 1 0;min-width:0;align-self:stretch;pointer-events:none;
-  background:url(horizon.png) right 51% / auto 300% no-repeat;
-  mask-image:linear-gradient(to right,transparent,#000 40px);
+  background:url(horizon.png) right 46% / auto 460% no-repeat;
+  margin-inline-start:auto;max-width:calc(var(--nav-height) * 13.8);
+  mask-image:linear-gradient(to right,transparent,#000 min(70%,240px));
 }
-@media(min-width:1510px) { nav::before {background-size:auto 218%} }
+@media(min-width:1375px) { nav::before {background:url(horizon.png) right 51% / auto 218% no-repeat;max-width:calc(var(--nav-height) * 6.54)} }
 /* Màn 1161–1299px: dải tab gần hết bề ngang → nút hẹp hơn để tranh còn chỗ; dưới 1190px không còn
    chỗ cho tranh (chỉ còn một mảnh dốc vô nghĩa) nên ẩn hẳn. */
-@media(max-width:1299px) { nav button {padding:9px} }
+@media(max-width:1299px) { nav button {padding:6px 9px} }
 @media(max-width:1189px) { nav::before {display:none} }
 .stepper {display:none}
-.chapter-actions {display:flex;gap:10px;margin:12px 0;align-items:center}
-.chapter-actions button {background:white;color:var(--blue);border:1px solid var(--line);padding:12px 16px;border-radius:12px;cursor:pointer;font-size:14px;font-weight:650}
-#nextChapter {margin-left:auto;background:var(--blue);color:white}
-.chapter-actions button:hover {box-shadow:0 3px 10px #0c565b30}
-main {max-width:1560px;margin:auto;padding:18px 3% 12px}
+main {max-width:1560px;margin:auto;padding:14px 3% 28px}
 /* Banner .panorama cũ đã gộp vào thanh điều hướng ở trên; chỉ giữ <h2 id="chapter"> ẩn về mặt thị
    giác cho trình đọc màn hình (trail.js vẫn ghi tên mục vào đây). */
 .panorama {position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.outcome {position:relative;isolation:isolate;overflow:hidden}
-.outcome::before {
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:url(horizon.png) right 51% / auto 218% no-repeat;
-  mask-image:linear-gradient(to left,black 0%,black 55%,transparent 100%);
-  width:min(75%,660px);margin-left:auto;
-}
 .card,.kpi {padding:15px 16px;border-radius:15px;box-shadow:var(--shadow);min-width:0}
 .card {margin-bottom:10px}
 .card h3 {font-size:17px;font-weight:600;margin-bottom:6px;letter-spacing:-.02em;text-transform:none;color:var(--ink)}
@@ -141,22 +143,24 @@ input[type=checkbox] {accent-color:var(--blue);width:19px;height:19px}
 #t7 .svgbox svg {width:100%;min-width:0;height:auto}
 @media(max-width:1160px) {
   nav {display:none}
+  /* Đợt 102 — thanh tiêu đề gọn: cao 48px (trước 68px), tên mục 16px (trước 19px), nút 36px.
+     min-height:36px đè quy tắc chung `select{min-height:40px}` của trail.css. */
   .stepper {
-    display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:6px;
-    position:sticky;top:0;z-index:10;padding:12px 3%;box-shadow:0 3px 10px #17332c12;
+    display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:6px;
+    position:sticky;top:0;z-index:10;padding:6px 3%;box-shadow:0 3px 10px #17332c12;
     background:#def6ef;
   }
   .stepper::before {
-    content:"";position:absolute;inset:0 calc(3% + 58px) 0 0;z-index:-1;pointer-events:none;
+    content:"";position:absolute;inset:0 calc(3% + 48px) 0 0;z-index:-1;pointer-events:none;
     background:url(horizon.png) right 52% / auto 220% no-repeat;
     mask-image:linear-gradient(to left,transparent,#000 6%,#0007 19%,transparent 68%);
   }
   /* Tam giác vẽ bằng CSS, đặt đúng tâm nút bằng grid — hai nút đối xứng tuyệt đối ở mọi font/máy */
-  .stepper button {display:grid;place-items:center;height:42px;font-size:0;border:0;border-radius:11px;background:#ffffffdf;color:#075c53;cursor:pointer}
-  .stepper button::before {content:"";width:13px;height:18px;background:currentColor;clip-path:polygon(100% 0,100% 100%,0 50%)}
+  .stepper button {display:grid;place-items:center;height:36px;font-size:0;border:0;border-radius:9px;background:#ffffffdf;color:#075c53;cursor:pointer}
+  .stepper button::before {content:"";width:11px;height:15px;background:currentColor;clip-path:polygon(100% 0,100% 100%,0 50%)}
   #nextStep::before {clip-path:polygon(0 0,0 100%,100% 50%)}
   .stepper button:disabled {background:#ffffff70;color:#789b93}
-  #navTabsSelect {display:block;margin:0;padding:0 4px;font-size:19px;font-weight:700;letter-spacing:-.02em;border:0;background:transparent;text-align:center;height:44px;cursor:pointer}
+  #navTabsSelect {display:block;margin:0;padding:0 2px;font-size:16px;font-weight:700;letter-spacing:-.01em;border:0;background:transparent;text-align:center;height:36px;min-height:36px;cursor:pointer}
   #navTabsSelect option {background:white;color:var(--ink)}
   #profileStatus {justify-content:flex-start}
   .grid2 {grid-template-columns:minmax(0,1fr)}
@@ -235,14 +239,12 @@ input[type=checkbox] {accent-color:var(--blue);width:19px;height:19px}
   margin:calc(-1 * var(--inset)) calc(-1 * var(--inset)) 8px;
   background:var(--wash);
 }
-.outcome::before {width:min(48%,610px);mask-image:linear-gradient(to right,transparent,black 70%)}
 .outcome[data-mood=short] {--wash:#fff0e7}
 .outcome[data-mood=review] {--wash:#fff6da}
 .outcome > span {flex:0 0 90px;aspect-ratio:1;background:url(panda.png) right center / 300% auto no-repeat}
 .outcome[data-mood=short] > span {background-position:center}
 .outcome[data-mood=win] > span {background-position:left center}
 .outcome h2 {font-size:clamp(20px,2vw,28px);line-height:1.25;letter-spacing:-.025em}
-.outcome > div {max-width:64%}
 #concl {background:none;color:#214444;font-size:15px;font-weight:500;margin:4px 0 0;padding:0;line-height:1.5}
 #t7 .gridk {margin-bottom:14px}
 #t7 .cardheadrow:has(#riskBtn) {margin:0}
@@ -257,7 +259,6 @@ input[type=checkbox] {accent-color:var(--blue);width:19px;height:19px}
   .outcome {gap:10px}
 
   .outcome > span {flex-basis:58px}
-  .outcome > div {max-width:none}
   #concl {font-size:14px}
   #t7 .cardheadrow:has(#riskBtn) h3 {flex:1 1 150px;font-size:16px}
 }
@@ -267,9 +268,29 @@ body:has(#guide[open]) {overflow:hidden}
 #guide article :is(p,li,aside),.hint,#debtSchedule > div,.strategy-guide p,
 #yearPrinciples p,#concl,.cmp-summary,.card > p {text-align:justify;text-align-last:start;text-wrap:pretty}
 @media(max-width:1160px) {
-  .outcome::before {display:none}
-  .outcome > div {max-width:none}
 }
 @media(max-width:760px) {
   :is(.msrow,.milestone-income,.milestone-allocation) .del {width:38px;height:38px;font-size:16px}
+}
+
+/* Tab 6 */
+#t6 .schart {padding-inline:0;display:flex;flex-direction:column}
+#t6 .schart > .hint {padding-inline:8px}
+#t6 #scCP > .top + .hint {order:1}
+#t6 .top {padding-inline:10px}
+#t6 .scenario-fields {display:flex;align-items:center;gap:12px;width:100%}
+@media(max-width:760px){
+  #t6 .schart {margin-inline:-12px;border-inline:0;border-radius:0}
+  #t6 .top {gap:6px;padding-inline:6px}
+  #t6 .top .badge {min-width:0;padding:4px 6px;font-size:11px}
+  #t6 .live {margin-left:auto}
+  #t6 .scenario-fields {gap:6px;justify-content:space-between}
+  #t6 .top input {width:50px;text-align:center;font-size:16px;padding:3px}
+  #t6 button[aria-label="Tạo kịch bản mới"] {width:40px;height:40px;padding:0;font-size:22px}
+}
+@media(max-width:359px){
+  #t6 .top label,#t6 .top .badge {font-size:10px}
+  #t6 .top b {font-size:12px}
+  #t6 .scenario-fields,#t6 .top label {gap:2px}
+  #t6 .top input {width:44px}
 }

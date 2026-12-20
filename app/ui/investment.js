@@ -16,7 +16,7 @@ function renderSeriesChart(boxId, key, title, color){
   var arr = state.series[key], n = arr.length, meta = state.seriesMeta[key];
   var nY = Math.max(1, Math.ceil(n/12)); // số năm hiển thị (mỗi chấm = 1 năm)
   function yearRet(j){ var p=1; for(var q=12*j; q<12*j+12 && q<n; q++) p *= (1+arr[q]); return p-1; } // lợi suất gộp cả năm = tích 12 tháng
-  var W=chartW(box0,1080), H=210, L=46, R=50, T=16, B=26, pr=W<600?3.5:5, ph=pr+1.5, pd=pr+2; /* pr/ph/pd = bán kính chấm thường/khi trỏ/khi kéo; khung hẹp (điện thoại) chấm nhỏ hơn để không dính nhau */
+  var W=chartW(box0,1080), H=210, L=W<600?23:46, R=W<600?41:50, T=16, B=26, pr=W<600?3.5:5, ph=pr+1.5, pd=pr+2; /* pr/ph/pd = bán kính chấm thường/khi trỏ/khi kéo; khung hẹp (điện thoại) chấm nhỏ hơn để không dính nhau */
   var yMin=-0.65, yMax=0.80; // giới hạn kéo MỖI NĂM (khớp kẹp −65%…+80% của chuỗi sinh sẵn)
   function X(i){ return L + i/Math.max(1,n-1)*(W-L-R); }
   function Xy(j){ return X(Math.min(n-1, 12*j+11)); } // chấm năm j đặt tại CUỐI năm j — đúng thời điểm lợi suất năm đó hiện thực, ăn khớp trục thời gian với đường NAV theo tháng
@@ -51,11 +51,11 @@ function renderSeriesChart(boxId, key, title, color){
     (key==='land'?'Biên kịch bản có thể làm giảm biến động thực tế.':
       key==='cp'?'Độ lệch chuẩn lợi suất log tháng × √12. Từng năm có thể tăng hoặc giảm khác nhau.':
       'Mức dao động bị giới hạn theo dữ liệu tham chiếu nên có thể thấp hơn mức nhập.');
-  var s = '<div class="top"><b>'+title+'</b><span class="badge" id="badge-'+key+'">Kịch bản này '+pct(cagrYearly(arr))+'</span>'+
+  var s = '<div class="top"><b>'+title+'</b><span class="badge" id="badge-'+key+'">'+(W<660?'':'Kịch bản này ')+pct(cagrYearly(arr))+'</span>'+
     '<span class="badge live" id="live-'+key+'">kéo để chỉnh</span>'+
-    '<label title="'+esc(cagrTip)+'">Tăng trưởng kỳ vọng (%/năm)<input type="text" inputmode="decimal" class="num" data-sm="cagr" data-key="'+key+'" value="'+vnNumStr(cPct)+'"></label>'+
-    '<label title="'+esc(sigmaTip)+'">Độ lệch chuẩn (%)<input type="text" inputmode="decimal" class="num" data-sm="sigma" data-key="'+key+'" value="'+vnNumStr(sPct)+'"></label>'+
-    '<button type="button" class="btn mini ghost" data-rg="'+key+'" title="Tạo lại biểu đồ theo mức tăng trưởng kỳ vọng">⟳ Tạo kịch bản mới</button></div>';
+    (W<1050?'<div class="scenario-fields">':'')+'<label title="'+esc(cagrTip)+'">'+(W<660?'Kỳ vọng %/năm':'Tăng trưởng kỳ vọng (%/năm)')+'<input type="text" inputmode="decimal" class="num" data-sm="cagr" data-key="'+key+'" value="'+vnNumStr(cPct)+'"></label>'+
+    '<label title="'+esc(sigmaTip)+'">'+(W<660?'Độ lệch %':'Độ lệch chuẩn (%)')+'<input type="text" inputmode="decimal" class="num" data-sm="sigma" data-key="'+key+'" value="'+vnNumStr(sPct)+'"></label>'+
+    '<button type="button" class="btn mini ghost" data-rg="'+key+'" title="Tạo lại biểu đồ theo mức tăng trưởng kỳ vọng"'+(W<660?' aria-label="Tạo kịch bản mới">⟳':'>⟳ Tạo kịch bản mới')+'</button>'+(W<1050?'</div>':'')+'</div>';
   if(key==='cp')s+='<div class="hint">Độ lệch chuẩn của chuỗi này: '+pct(annualizedVol(arr))+'. Kéo điểm cam để chỉnh từng năm.</div>';
   if(meta.sigma>limit)s+='<div class="hint" style="color:#92400e">Độ biến động được giới hạn ở '+fmtNumVN(limit*100,2)+'%/năm. Nhập cao hơn cũng không làm tăng biến động.</div>';
   s += '<div class="svgbox"><svg id="svg-'+key+'" viewBox="0 0 '+W+' '+H+'">';
@@ -154,7 +154,7 @@ function renderSeriesChart(boxId, key, title, color){
     var bp2 = svg.querySelector('#bars-'+key); if(bp2){ var bd2=''; for(var jb2=0;jb2<nY;jb2++){ bd2 += (jb2?' L':'M')+Xy(jb2).toFixed(1)+','+Y(yearRet(jb2)).toFixed(1); } bp2.setAttribute('d', bd2); }
     recomputeIdx();
     var pth = svg.querySelector('#idx-'+key); if(pth) pth.setAttribute('d', idxPath());
-    var b = $('badge-'+key); if(b) b.textContent = 'Kịch bản này '+pct(cagrYearly(arr));
+    var b = $('badge-'+key); if(b) b.textContent = (W<660?'':'Kịch bản này ')+pct(cagrYearly(arr));
     var lv = $('live-'+key); if(lv) lv.textContent = 'năm '+dragging+': '+(r*100).toFixed(1).replace('.',',')+'%';
   });
   svg.addEventListener('pointerleave', function(){
@@ -185,7 +185,7 @@ function renderDebtRateChart(){
   if(!Number.isInteger(state.simYears)||state.simYears<1||state.simYears>100){
     box.innerHTML='<div class="hint">Sửa số năm mô phỏng ở Tab 1 để chỉnh lãi vay.</div>';box.__html=null;return;
   }
-  var n=state.simYears,W=chartW(box,1080),H=210,L=48,R=22,T=18,B=29,pr=W<600?3:4.5,ph=pr+1.5; /* pr/ph = bán kính chấm thường/khi trỏ; khung hẹp chấm nhỏ hơn */
+  var n=state.simYears,W=chartW(box,1080),H=210,L=W<600?36:48,R=22,T=18,B=29,pr=W<600?3:4.5,ph=pr+1.5; /* pr/ph = bán kính chấm thường/khi trỏ; khung hẹp chấm nhỏ hơn */
   var rates=Array.from({length:n},function(_,y){var v=debtFloatingRateAt(y*12);return finiteNumber(v)?v:8;});
   var top=Math.max(20,Math.ceil((Math.max.apply(null,rates)+4)/5)*5);
   function X(y){return L+y/Math.max(1,n-1)*(W-L-R);}
@@ -197,9 +197,9 @@ function renderDebtRateChart(){
   }
   var cfg=state.debtRateGenerator||{center:rates[0],swing:2};
   var s='<div class="top"><b>Lãi vay thả nổi (%/năm)</b><span class="badge live" id="debtRateLive">Kéo điểm năm để chỉnh</span>'+
-    '<label title="Mức lãi trung tâm để sinh kịch bản; không tự đổi đường đang có">Mức trung tâm %<input type="text" inputmode="decimal" class="num" data-debt-gen="center" value="'+vnNumStr(cfg.center)+'"></label>'+
-    '<label title="Mức lãi mỗi năm dao động tối đa quanh mức trung tâm, tính bằng điểm phần trăm">Dao động ± điểm %<input type="text" inputmode="decimal" class="num" data-debt-gen="swing" value="'+vnNumStr(cfg.swing)+'"></label>'+
-    '<button type="button" class="btn mini ghost" data-debt-generate title="Sinh mức lãi thả nổi mới cho từng năm mô phỏng">⟳ Tạo kịch bản mới</button></div>'+
+    (W<1050?'<div class="scenario-fields">':'')+'<label title="Mức lãi trung tâm để sinh kịch bản; không tự đổi đường đang có">'+(W<660?'Trung tâm %':'Mức trung tâm %')+'<input type="text" inputmode="decimal" class="num" data-debt-gen="center" value="'+vnNumStr(cfg.center)+'"></label>'+
+    '<label title="Mức lãi mỗi năm dao động tối đa quanh mức trung tâm, tính bằng điểm phần trăm">'+(W<660?'± điểm %':'Dao động ± điểm %')+'<input type="text" inputmode="decimal" class="num" data-debt-gen="swing" value="'+vnNumStr(cfg.swing)+'"></label>'+
+    '<button type="button" class="btn mini ghost" data-debt-generate title="Sinh mức lãi thả nổi mới cho từng năm mô phỏng"'+(W<660?' aria-label="Tạo kịch bản mới">⟳':'>⟳ Tạo kịch bản mới')+'</button>'+(W<1050?'</div>':'')+'</div>'+
     '<div class="svgbox"><svg viewBox="0 0 '+W+' '+H+'" aria-label="Kịch bản lãi vay thả nổi theo năm">';
   for(var g=0;g<=4;g++){
     var val=top*g/4,y=Y(val);

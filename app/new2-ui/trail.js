@@ -49,10 +49,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('chapter').textContent = picker.options[index].textContent.replace(/^\d+\s*·\s*/, '');
     $('backStep').disabled = index === 0;
     $('nextStep').disabled = index === steps.length - 1;
-    $('prevChapter').hidden = index === 0;
-    $('nextChapter').hidden = index === steps.length - 1;
-    $('prevChapter').textContent = '← ' + (picker.options[index - 1]?.text || '');
-    $('nextChapter').textContent = (picker.options[index + 1]?.text || '') + ' →';
     if (previous < 0) return;
     const main = document.querySelector('main');
     const bar = document.querySelector('.stepper');
@@ -68,8 +64,9 @@ document.addEventListener('DOMContentLoaded', () => {
       ], {duration: 210, easing: 'ease-out'});
     }
   }
-  $('prevChapter').onclick = $('backStep').onclick = () => steps[current - 1]?.click();
-  $('nextChapter').onclick = $('nextStep').onclick = () => steps[current + 1]?.click();
+  // Đợt 102 — hai nút chuyển mục dưới chân trang (prevChapter/nextChapter) đã bỏ theo yêu cầu người dùng.
+  $('backStep').onclick = () => steps[current - 1]?.click();
+  $('nextStep').onclick = () => steps[current + 1]?.click();
   const navigation = new MutationObserver(updateChapter);
   steps.forEach(step => navigation.observe(step, {attributeFilter: ['class']}));
   updateChapter();
@@ -133,6 +130,11 @@ document.addEventListener('DOMContentLoaded', () => {
   new MutationObserver(updateOutcome).observe($('concl'), {childList:true});
   updateOutcome();
 
+  const gold = $('scGold');
+  new ResizeObserver(() => {
+    const svg = gold.querySelector('svg');
+    if (gold.clientWidth && svg && svg.viewBox.baseVal.width !== gold.clientWidth) renderInvestmentCharts();
+  }).observe(gold);
   const chart = $('chartBox');
   new ResizeObserver(() => {
     if (!yearActionSim || !chart.clientWidth) return;

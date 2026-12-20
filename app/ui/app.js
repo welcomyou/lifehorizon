@@ -116,10 +116,7 @@ function refresh(){
   renderEvents('thu', 'evThuList');
   renderIncomePeriods();
   renderInvestmentPlan();
-  renderSeriesChart('scGold','gold','Vàng',ASSET_COLORS.gold.c);
-  renderSeriesChart('scCP','cp','Quỹ Cổ phiếu/ETF',ASSET_COLORS.cp.c);
-  renderSeriesChart('scLand','land','Bất động sản',ASSET_COLORS.land.c);
-  renderDebtRateChart();
+  renderInvestmentCharts();
   if($('t7').classList.contains('active')) renderSimulationResults(vs);
   if(typeof renderCompareTab==='function' && $('t8').classList.contains('active')) renderCompareTab(); /* Tab 8 what-if độc lập — chỉ tính khi đang mở */
   saveState(); /* mỗi lần cấu hình / dữ liệu thay đổi → lưu lại toàn bộ (F5 giữ nguyên) */
@@ -295,3 +292,10 @@ seedMoneyGood(document);
 refresh();
 /* Hồ sơ (profile) — khởi động SAU boot chính: dò dịch vụ local, khôi phục "hồ sơ đang mở", bản nháp */
 if(typeof profileBarInit==='function')profileBarInit();
+
+function renderInvestmentCharts(){
+  renderSeriesChart('scGold','gold','Vàng',ASSET_COLORS.gold.c);
+  renderSeriesChart('scCP','cp','Quỹ Cổ phiếu/ETF',ASSET_COLORS.cp.c);
+  renderSeriesChart('scLand','land','Bất động sản',ASSET_COLORS.land.c);
+  renderDebtRateChart();
+}

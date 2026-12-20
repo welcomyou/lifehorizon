@@ -557,7 +557,7 @@
   }
 </style>
 <link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
-<link rel="stylesheet" href="new2-ui/trail.css?v=15">
+<link rel="stylesheet" href="new2-ui/trail.css?v=19">
 </head>
 <body class="trail">
 
@@ -1002,11 +1002,6 @@
   </div>
   <div class="foot">Chưa định giá tử tuất và quyền lợi khi đóng dưới 15 năm BHXH.</div>
 </section>
-
-<div class="chapter-actions">
-  <button type="button" id="prevChapter"></button>
-  <button type="button" id="nextChapter"></button>
-</div>
 </main>
 
 <!-- Khi đổi chức năng, cập nhật hướng dẫn và ví dụ liên quan trong cùng đợt.
@@ -1118,10 +1113,10 @@
     <p>Vàng, cổ phiếu và bất động sản có biểu đồ riêng. Mỗi điểm biểu thị mức tăng hoặc giảm trong một năm tính từ tháng gốc. Điểm dưới 0% là năm mất giá. Đường giá trị cho thấy kết quả tích lũy qua nhiều năm. Tiền thuê nhà được tính riêng ở Tab 2.</p>
     <p><b>Tăng trưởng kỳ vọng</b> là mức tăng bình quân theo lãi kép mà bạn muốn thử trong dài hạn. <b>Độ lệch chuẩn</b> cho biết mức độ thất thường. Đặt 20% vẫn có thể có năm tăng hoặc giảm hơn 20%.</p>
     <aside>100 triệu tăng 20% thành 120 triệu. Năm sau giảm 20% thì còn 96 triệu. Vì vậy khi đọc biểu đồ, hãy xem cả giá trị tích lũy sau nhiều năm.</aside>
-    <p>Bấm <b>Tạo kịch bản mới</b> để thay diễn biến các năm của biểu đồ đó. Kéo một điểm để chỉnh riêng một năm. Thử cho cổ phiếu giảm vào năm đầu nghỉ hưu, rồi mở năm đó ở Tab 7 xem gia đình phải rút tiền từ đâu. Tạo lại kịch bản sẽ thay các điểm đã chỉnh.</p>
+    <p>Trên màn hình hẹp, “Kỳ vọng” là tăng trưởng kỳ vọng mỗi năm, “Độ lệch” là độ lệch chuẩn và tỷ lệ cạnh tên tài sản là kết quả của kịch bản. Bấm <b>⟳ Tạo kịch bản mới</b> (nút <b>⟳</b> trên điện thoại) để thay diễn biến các năm của biểu đồ đó. Kéo một điểm để chỉnh riêng một năm. Thử cho cổ phiếu giảm vào năm đầu nghỉ hưu, rồi mở năm đó ở Tab 7 xem gia đình phải rút tiền từ đâu. Tạo lại kịch bản sẽ thay các điểm đã chỉnh.</p>
     <p><b>Thử so sánh hai năm.</b> Nếu tháng gốc là 07/2026, điểm năm 0 ứng với 07/2026 đến hết 06/2027. Khi kéo điểm đó xuống −10%, cả năm giảm 10%. Mở Tab 7 để xem giá trị từng tháng, vì tiền mua thêm hoặc rút ra cũng làm số dư thay đổi.</p>
     <h3>3. Thử lãi vay thả nổi</h3>
-    <p>Nhập mức trung tâm và biên độ rồi bấm <b>Tạo kịch bản mới</b>. Mức 8% với dao động 2 điểm phần trăm tạo lãi từ 6% đến 10%. Có thể kéo điểm để sửa từng năm. Các khoản vay dùng chung đường này khi hết kỳ lãi cố định. Xem tiền trả mỗi tháng ở Tab 3.</p>
+    <p>Nhập mức trung tâm và biên độ (± điểm %) rồi bấm <b>⟳ Tạo kịch bản mới</b>. Mức 8% với dao động 2 điểm phần trăm tạo lãi từ 6% đến 10%. Có thể kéo điểm để sửa từng năm. Các khoản vay dùng chung đường này khi hết kỳ lãi cố định. Xem tiền trả mỗi tháng ở Tab 3.</p>
     <p><b>Reset giá trị mặc định</b> áp dụng cho nhóm có nút đó. Các giá trị ban đầu là giả định của ứng dụng. Hãy đối chiếu với hợp đồng và biểu phí của bạn.</p>
   </article>
   <article id="guide-t7" hidden>
@@ -1229,13 +1224,13 @@
 <script src="ui/setup.js?v=20261220-1"></script>
 <script src="ui/debt.js?v=20261220-1"></script>
 <script src="ui/bhxh.js?v=20261220-1"></script>
-<script src="ui/investment.js?v=20261220-11"></script>
+<script src="ui/investment.js?v=20261220-12"></script>
 <script src="ui/strategy.js?v=20261220-1"></script>
 <script src="ui/results.js?v=20261220-34"></script>
 <script src="ui/compare.js?v=20261219-46"></script>
 <script src="ui/profiles.js?v=20261220-1"></script>
-<script src="new2-ui/trail.js?v=10"></script>
-<script src="ui/app.js?v=20261219-11"></script>
+<script src="new2-ui/trail.js?v=12"></script>
+<script src="ui/app.js?v=20261220-12"></script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
