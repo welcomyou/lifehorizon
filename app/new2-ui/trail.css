@@ -222,8 +222,35 @@ input[type=checkbox] {accent-color:var(--blue);width:19px;height:19px}
 #t4 .event-card {--art-position:100% 0}
 #t5 .event-card {--art-position:0 100%}
 .market-art {--art-position:100% 100%}
-.illustrated > :is(h3,.cardheadrow,.hint:first-of-type) {margin-right:calc(var(--art-width) - 12px)}
-.illustrated > .hint:first-of-type {margin-bottom:12px}
+.illustrated:where(:not([data-art])) > :is(h3,.cardheadrow,.hint:first-of-type) {margin-right:calc(var(--art-width) - 12px)}
+.illustrated:where(:not([data-art])) > .hint:first-of-type {margin-bottom:12px}
+
+/* These illustrations use a second, square atlas arranged in four rows and columns. */
+.illustrated[data-art] {--art-width:clamp(92px,12vw,160px)}
+.illustrated[data-art]::before {
+  top:0;right:10px;aspect-ratio:1;max-height:100%;
+  background-image:url(section-watercolors.webp);
+  background-position:calc(-1 * var(--art-width) * var(--art-column)) calc(-1 * var(--art-width) * var(--art-row));
+  background-size:calc(4 * var(--art-width)) calc(4 * var(--art-width));
+  mix-blend-mode:multiply;
+  opacity:.32;
+}
+[data-art=profile] {--art-column:0;--art-row:0}
+[data-art=timeline] {--art-column:1;--art-row:0}
+[data-art=liquidity] {--art-column:2;--art-row:0}
+[data-art=loan] {--art-column:3;--art-row:0}
+[data-art=retirement] {--art-column:0;--art-row:1}
+[data-art=insurance] {--art-column:1;--art-row:1}
+[data-art=pension] {--art-column:2;--art-row:1}
+[data-art=groceries] {--art-column:3;--art-row:1}
+[data-art=bills] {--art-column:0;--art-row:2}
+[data-art=salary] {--art-column:1;--art-row:2}
+[data-art=allocation] {--art-column:2;--art-row:2}
+[data-art=calculator] {--art-column:3;--art-row:2}
+[data-art=annual-plan] {--art-column:0;--art-row:3}
+[data-art=market-paths] {--art-column:1;--art-row:3}
+[data-art=comparison] {--art-column:2;--art-row:3}
+[data-art=savings-duration] {--art-column:3;--art-row:3}
 #assetOverview {--inset:16px;padding:var(--inset)}
 .outcome {
   --wash:#e2f6ed;
@@ -245,6 +272,8 @@ input[type=checkbox] {accent-color:var(--blue);width:19px;height:19px}
 @media(max-width:760px) {
   .illustrated {--art-width:102px}
   .illustrated::before {right:0;opacity:.22}
+  .illustrated[data-art] {--art-width:96px}
+  .illustrated[data-art]::before {right:4px;opacity:.24}
   .illustrated > .hint:first-of-type {margin-right:0}
   .market-art > .cardheadrow {margin-right:0}
   .market-art h3 {padding-right:80px}

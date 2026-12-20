@@ -559,7 +559,7 @@
 #tpAgeBox[hidden],#cpAgeBox[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
-<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-57">
+<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-59">
 </head>
 <body class="trail">
 
@@ -616,7 +616,7 @@
   <div class="tabMsg"></div>
   <div class="grid2">
     <div>
-      <div class="card">
+      <div class="card illustrated" data-art="profile">
         <h3>Thông tin cá nhân</h3>
         <label for="mainName">Tên hiển thị</label>
         <input id="mainName" placeholder="ví dụ: Anh" maxlength="40">
@@ -635,7 +635,7 @@
         <div class="kpi"><div class="t">Năm đầu tham gia BHXH</div><div class="v" id="kFirstYear">—</div><div class="s" id="kCohort">—</div></div>
         <div class="kpi"><div class="t">Kết thúc mô phỏng</div><div class="v" id="kEndAge">—</div><div class="s" id="kEndYear">—</div></div>
       </div>
-      <div class="card" style="margin-top:12px;">
+      <div class="card illustrated" style="margin-top:12px;" data-art="timeline">
         <h3>Dòng đời</h3>
         <div class="tl" id="lifeTL"></div>
         <div class="legend" style="margin-top:10px;">
@@ -653,7 +653,7 @@
 <!-- ============ TAB 2 — TÀI SẢN & NỢ ============ -->
 <section id="t2" class="tab">
   <div class="tabMsg"></div>
-  <div class="card">
+  <div class="card illustrated" data-art="liquidity">
     <h3 id="aTitle">Tài sản thanh khoản hiện có</h3>
     <p class="hint">Nhập số đang có. Phân bổ ban đầu đặt ở Tab 5.</p>
     <div class="row"><div><label id="lbMMF">Quỹ MMF</label><input type="text" inputmode="numeric" class="money" id="aMMF" value="150.000.000"></div>
@@ -672,7 +672,7 @@
     <div class="hint" id="assetTotal">Tổng tài sản hiện tại: —</div>
     <select id="sellRule" hidden aria-hidden="true"><option value="nearPeak">Tài sản ít giảm so với đỉnh</option><option value="cpFirst">Cổ phiếu trước</option></select>
   </div>
-  <div class="card">
+  <div class="card illustrated" data-art="loan">
     <h3>Nợ và khoản vay</h3>
     <p class="hint">Nhập dư nợ hiện tại hoặc khoản vay mới. Mô hình trả góp đều cả gốc và lãi, tính lại khi đổi lãi suất. Không nhập lại tiền trả nợ ở Tab 3.</p>
     <div id="debtList"></div>
@@ -686,7 +686,7 @@
   <div class="tabMsg"></div>
   <!-- Đ3 — tổng hợp gia đình lên TRÊN CÙNG, trải toàn bề ngang: một dòng mỗi người + dòng tổng,
        nhìn tổng quan trước khi xuống tab con nhập liệu từng người -->
-  <div class="card">
+  <div class="card illustrated" data-art="retirement">
     <h3>Nghỉ hưu và lương hưu gia đình</h3>
     <div id="familyLines"></div>
   </div>
@@ -696,7 +696,7 @@
   <div id="personMeta"></div>
   <!-- Giai đoạn đóng BHXH nằm trên; Lương hưu và kết quả quy đổi nằm dưới. -->
   <div class="gridp">
-    <div class="card">
+    <div class="card illustrated" data-art="insurance">
       <h3 id="periodTitle">Giai đoạn đóng BHXH</h3>
       <div class="hint" id="periodAdjHint"></div>
       <div id="orderWarn"></div>
@@ -706,7 +706,7 @@
       <div class="hint">Không cần thêm dòng “Nghỉ”. Chỉ thêm nếu muốn đánh dấu khoảng nghỉ để lưu ý.</div>
     </div>
     <div>
-      <div class="card">
+      <div class="card illustrated" data-art="pension">
         <h3 id="psCardTitle">Lương hưu</h3>
         <div style="margin-top:2px; margin-bottom:4px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="btn mini" id="psUsePeriods" hidden>Dùng mức hưu tự tính</button><button type="button" class="btn mini" id="psLumpSum">Kiểm tra BHXH một lần</button></div>
         <div style="display:flex; align-items:center; gap:8px; margin-top:7px;">
@@ -729,7 +729,7 @@
           </div>
         </div>
       </div>
-      <div class="card" id="pensionLawCol">
+      <div class="card illustrated" id="pensionLawCol" data-art="calculator">
         <h3 id="lawCardTitle">Lương hưu quy đổi</h3>
         <div id="useGrid">
           <div class="pension-result">
@@ -752,7 +752,7 @@
 <!-- ============ TAB 3 (section id t4, đổi chỗ với BHXH đợt 94) — CHI PHÍ ============ -->
 <section id="t4" class="tab">
   <div class="tabMsg"></div>
-  <div class="card">
+  <div class="card illustrated" data-art="market-paths">
     <h3>Lạm phát</h3>
     <div class="row">
       <div><label>Lạm phát (%/năm)</label><input type="text" inputmode="decimal" class="num" id="infl" value="5"></div>
@@ -760,20 +760,20 @@
     <div class="hint">Dùng để quy đổi các khoản nhập theo giá hiện tại đến lúc phát sinh. Mốc chi tiêu và sự kiện chi dùng tháng bắt đầu ở Tab 1.</div>
   </div>
   <div class="grid2e">
-    <div class="card">
+    <div class="card illustrated" data-art="groceries">
       <h3>Chi tiêu theo lạm phát</h3>
       <div class="hint">Nhập tổng chi mỗi tháng theo giá hôm nay, như ăn uống, sinh hoạt, đi lại. Mỗi mốc thay thế mức chi trước đó. Cột “Tương lai” đã tính lạm phát.</div>
       <div class="milestone-scroll"><div id="msList"></div></div>
       <button class="btn mini ghost" id="addMs">＋ Mốc chi tiêu</button>
     </div>
-    <div class="card">
+    <div class="card illustrated" data-art="bills">
       <h3>Chi phí cố định</h3>
       <div class="hint">Nhập tổng số tiền cố định mỗi tháng, không tăng theo lạm phát, ví dụ phí bảo hiểm. Mỗi mốc thay thế tổng trước đó. Khi ngừng trả toàn bộ, thêm mốc 0 đ.</div>
       <div class="milestone-scroll"><div id="fmsList"></div></div>
       <button class="btn mini ghost" id="addFixedMs">＋ Mốc chi cố định</button>
     </div>
   </div>
-  <div class="card" id="debtScheduleCard">
+  <div class="card illustrated" id="debtScheduleCard" data-art="annual-plan">
     <h3>Lịch trả nợ dự kiến</h3>
     <div class="hint">Nhập hoặc sửa khoản vay ở Tab 2. Lịch này tự hiện số tiền dự kiến trả cả gốc và lãi. Mô phỏng tính riêng tiền trả nợ ở Tab 7.</div>
     <div id="debtSchedule"></div>
@@ -789,13 +789,13 @@
 <!-- ============ TAB 5 — THU NHẬP ============ -->
 <section id="t5" class="tab">
   <div class="tabMsg"></div>
-  <div class="card">
+  <div class="card illustrated" data-art="salary">
     <h3>Thu nhập hằng tháng (lương hưu hệ thống tự tính)</h3>
     <div class="hint" style="margin:-4px 0 10px;">Nhập thu nhập đi làm theo giá hôm nay. Các mốc dùng tháng bắt đầu ở Tab 1 và mức tăng 0% giữ nguyên số tiền. Khi nghỉ làm, thêm mốc 0 đ. Mô phỏng tự cộng tiền thuê từ Tab 2 và lương hưu từ Tab 4.</div>
     <div class="milestone-scroll" id="investmentList"></div>
     <button class="btn mini ghost" id="addInc">＋ Thêm mốc thu nhập</button>
   </div>
-  <div class="card">
+  <div class="card illustrated" data-art="allocation">
     <div class="cardheadrow"><h3>Phân bổ tài sản mục tiêu theo giai đoạn</h3><button type="button" class="btn mini ghost" id="syncAllocIncome" title="Thêm mốc phân bổ trùng mốc thu nhập, xóa mốc phân bổ không trùng; giữ mốc năm 0. Mốc mới lấy tỷ lệ từ mốc trước.">⟳ Đồng bộ theo thu nhập</button></div>
     <div class="allocation-settings"><div><label for="lifeReview">Xem xét cân bằng mỗi</label><select id="lifeReview" class="numeric-value"><option value="1">1 tháng</option><option value="3">3 tháng</option><option value="6">6 tháng</option><option value="12">1 năm</option></select></div><div class="hint balance-explain">Mô hình cân bằng cả tài sản thanh khoản hiện có ở Tab 2 và tiền dư trong tương lai theo tỷ lệ mục tiêu.</div></div>
     <p class="hint">MMF dự phòng chi hiện tại và các kỳ nợ sắp đến. Chia phần còn lại theo tỷ lệ bên dưới. “Đồng bộ theo thu nhập” thêm mốc còn thiếu và xóa mốc không trùng với thu nhập.</p>
@@ -813,7 +813,7 @@
 <!-- ============ TAB 6 — ĐẦU TƯ ============ -->
 <section id="t6" class="tab">
   <div class="tabMsg"></div>
-  <div class="card">
+  <div class="card illustrated" data-art="calculator">
     <div class="cardheadrow"><h3>Lãi suất và chi phí giao dịch</h3><button type="button" class="btn mini ghost" id="resetRates" aria-label="Reset giá trị mặc định — Lãi suất và chi phí giao dịch">Reset giá trị mặc định</button></div>
     <fieldset class="cmp-range" style="margin:10px 0 12px;">
       <legend>Tiết kiệm — lãi theo kỳ hạn (%/năm)</legend>
@@ -851,7 +851,7 @@
 <section id="t7" class="tab">
   <div id="simWarn"></div>
   <div class="card" id="assetOverview">
-    <div class="outcome">
+    <div class="outcome illustrated" data-art="timeline">
       <span aria-hidden="true"></span>
       <div>
         <h2>Tài sản theo thời gian</h2>
@@ -871,7 +871,7 @@
     </div>
     <div class="hint" id="savingsHint">100% tiết kiệm giả định bán hết BĐS ngay từ đầu, vẫn trả nợ cũ và chỉ vay mới ngoài BĐS.</div>
   </div>
-  <div class="card">
+  <div class="card illustrated" data-art="allocation">
     <h3>Giá trị từng nhóm tài sản</h3>
     <div class="svgbox" id="allocChartBox"></div>
     <!-- Màu 6 nhóm tài sản — đồng bộ thủ công với ASSET_COLORS trong script (một bảng màu chung cho mọi biểu đồ) -->
@@ -897,7 +897,7 @@
     <div class="kpi" id="rShortCard" hidden><div class="t">Tổng tiền thiếu · giá hôm nay</div><div class="v" id="rShort">—</div><div class="s" id="rShortS">—</div></div>
     <div class="kpi" id="debtKpis" hidden><div class="t">Tài sản ròng cuối kỳ · giá hôm nay</div><div class="v" id="rNet">—</div><div class="s" id="rNetS">—</div></div>
   </div>
-  <div class="card">
+  <div class="card illustrated" data-art="annual-plan">
     <details class="principles">
       <summary>Nguyên tắc quản lý tài sản</summary>
       <div id="yearPrinciples"></div>
@@ -906,7 +906,7 @@
     <div class="hint" style="margin:-2px 0 8px;">Bấm mũi tên để xem từng tháng. Đơn vị là triệu đồng theo giá từng năm. Cột “Giá hôm nay” quy đổi tổng tài sản theo lạm phát.</div>
     <div class="scroll" id="yearTableWrap"><table id="yearTable"></table></div>
   </div>
-  <div class="card" style="margin-top:10px;">
+  <div class="card illustrated" data-art="market-paths" style="margin-top:10px;">
     <div class="cardheadrow">
       <h3>Mô phỏng 1.000 kịch bản rủi ro thị trường ngẫu nhiên</h3>
       <button type="button" class="btn" id="riskBtn">Chạy</button>
@@ -935,7 +935,7 @@
 <!-- ============ TAB 8 — ĐÓNG TIẾP BHXH HAY GỬI TIẾT KIỆM ============ -->
 <section id="t8" class="tab">
   <div class="tabMsg"></div>
-  <div class="card">
+  <div class="card illustrated" data-art="comparison">
     <h3>BHXH hay gửi tiết kiệm?</h3>
     <p class="hint">Đây là mục tham khảo tùy chọn. Giả sử mỗi tháng bạn gửi tiết kiệm đúng số tiền dùng để đóng BHXH. Khi nghỉ hưu, bạn có thể rút mỗi tháng bằng mức lương hưu đến năm bao nhiêu tuổi? Mức đóng giả định là 22% như BHXH tự nguyện. Kết quả chưa tính quyền lợi BHYT.</p>
     <div class="row">
@@ -945,7 +945,7 @@
     </div>
     <div class="cmp-summary" id="cmpProfile">—</div>
   </div>
-  <div class="card">
+  <div class="card illustrated" data-art="savings-duration">
     <div class="cardheadrow"><h3>Tiết kiệm cạn từ tuổi nào?</h3>
       <button type="button" class="btn mini" id="cmpYearsBtn">Tính tuổi cạn</button></div>
     <p class="hint">Bảng cho biết tuổi bắt đầu phải rút gốc và tuổi dùng hết tiền tiết kiệm theo tỷ lệ kịch bản bạn chọn.</p>

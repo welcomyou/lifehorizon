@@ -2,12 +2,13 @@
 // - Điều hướng (index.html): mạng trước để luôn dùng bản mới, offline dùng cache
 // - File tĩnh (js/icon/manifest): cache-first stale-while-revalidate
 //   (script có ?v=… đổi mỗi bản deploy → tự tải bản mới, không kẹt cache cũ)
-const VERSION = 'v1.1.20';
+const VERSION = 'v1.1.21';
 const CACHE = `lifehorizon-${VERSION}`;
 const PRECACHE = [
   './index.html',
   './new2-ui/peaks.svg', './new2-ui/panda.png',
   './new2-ui/horizon.png', './new2-ui/watercolors.png',
+  './new2-ui/section-watercolors.webp',
   './manifest.webmanifest?v=peaks',
   './icons/icon-192.png?v=peaks',
   './icons/icon-512.png?v=peaks',
