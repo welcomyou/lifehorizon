@@ -71,7 +71,7 @@ function monthHighlights(a,sim){
   return html;
 }
 function drawMainChart(sim){
-  var W=chartW($('chartBox'),1080), H=324, L=70, R=20, T=28, B=58;
+  var W=chartW($('chartBox'),1080), H=324, L=W<600?53:70, R=W<600?9:20, T=28, B=58;
   var ms = sim.months || []; if(!ms.length) return;
   var n = ms.length;
   var hasDebt=activeDebts().length>0,sonly=savingsOnlyNav(sim);
@@ -236,7 +236,7 @@ function drawAllocChart(sim){
   if(!ms.length){ $('allocChartBox').innerHTML = ''; return; }
   var hasDebt=activeDebts().length>0;
   $('allocDebtLegend').hidden=!hasDebt;
-  var W=chartW($('allocChartBox'),1080), H=320, L=70, R=20, T=14, B=40;
+  var W=chartW($('allocChartBox'),1080), H=320, L=W<600?53:70, R=W<600?9:20, T=14, B=40;
   var n = ms.length;
   /* R09 — số dư ĐẦU KỲ từng nhóm (theo state, chỉ để hiển thị) làm điểm đầu các đường và nằm trong miền trục */
   var g0 = {

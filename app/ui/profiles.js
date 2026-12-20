@@ -218,7 +218,7 @@ function prRenderBar(){
      đúng hai việc làm được trên web — tải bản đang mở về máy và nạp lại từ file. */
   var onWeb = !prService;
   ['prSave','prSaveAs'].forEach(function(id){ var b=$(id); if(b)b.hidden = onWeb; });
-  ['prExportBtn','prImportBtn'].forEach(function(id){ var b=$(id); if(b)b.hidden = !onWeb; });
+  ['prExportBtn','prImportBtn','prNewWeb'].forEach(function(id){ var b=$(id); if(b)b.hidden = !onWeb; });
 
   /* Thanh nằm TRÊN NỀN XANH header (đợt 10): chỉ dùng màu sáng — .ps-saved/.ps-dirty/.ps-err */
   var html = '';
@@ -407,6 +407,20 @@ function prDialogSaveAs(){
   });
 }
 function prNew(){
+  if(!prService){
+    appDialog({
+      title:'Tạo hồ sơ mới',
+      html:'<p>Hồ sơ mới bắt đầu từ dữ liệu mẫu và sẽ thay bản đang tự lưu trong trình duyệt này.</p><p>Để giữ bản hiện tại, đóng hộp thoại rồi chọn <b>Xuất JSON</b> trong menu Hồ sơ.</p>',
+      okText:'Tạo hồ sơ', cancelText:'Giữ bản hiện tại', danger:true
+    }).then(function(ok){
+      if(!ok) return;
+      prOfflineImported = '';
+      prRiskRun = null;
+      prApplyState({state:defaultState, viewState:{tab:'t1'}});
+      prRenderBar();
+    });
+    return;
+  }
   prGuardDirty(function(){
     appDialog({title:'Hồ sơ mới — bắt đầu từ dữ liệu mẫu',
       html:'<label for="prNewName">Tên hồ sơ</label><input id="prNewName" maxlength="60" value="Hồ sơ mới">'+
@@ -662,6 +676,7 @@ function profileBarInit(){
   var bMng = $('prManage'); if(bMng) bMng.onclick = function(){ prManage(); };
   /* Đợt 101 — hai việc làm được trên bản web (không có dịch vụ hồ sơ): tải bản đang mở / nạp file */
   var bExp = $('prExportBtn'); if(bExp) bExp.onclick = function(){ prExport(); };
+  var bNew = $('prNewWeb'); if(bNew) bNew.onclick = prNew;
   var bImp = $('prImportBtn'); if(bImp) bImp.onclick = function(){ $('prFile').click(); };
   var file = $('prFile'); if(file) file.onchange = function(){ prImportFile(file); };
   /* Chỉ chặn rời trang khi đang mở HỒ SƠ FILE còn thay đổi chưa lưu vào file. Bản web không có

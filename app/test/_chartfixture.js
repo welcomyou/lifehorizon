@@ -28,6 +28,7 @@ function el() {
 function fixture(c) {
   c.setNow(2026 * 12 + 8);
   const s = c.state;
+  s.mainName = '';
   s.lifePlan = null; s.schemaVersion = 6;
   s.investmentPlan = { version: 1, stages: [{ id: 'chart-plan', label: 'Kế hoạch mẫu', from: 2026 * 12 + 8,
     method: 'bucket', reserveMonths: 24, emergencyMonths: 3, reviewMonths: 12, minMonths: 6, refillMonths: 12,

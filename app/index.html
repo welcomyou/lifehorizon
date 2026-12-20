@@ -557,7 +557,7 @@
   }
 </style>
 <link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
-<link rel="stylesheet" href="new2-ui/trail.css?v=19">
+<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-40">
 </head>
 <body class="trail">
 
@@ -580,6 +580,7 @@
         <button type="button" class="hbtn" id="prSave">Lưu</button>
         <button type="button" class="hbtn" id="prSaveAs">Lưu thành bản mới</button>
         <!-- Bản web (không có dịch vụ hồ sơ): thay hai nút Lưu bằng Xuất / Nhập JSON — ui/profiles.js prRenderBar -->
+        <button type="button" class="hbtn" id="prNewWeb" hidden>＋ Tạo hồ sơ mới</button>
         <button type="button" class="hbtn" id="prExportBtn" hidden>Xuất JSON (tải về máy)</button>
         <button type="button" class="hbtn" id="prImportBtn" hidden>Nhập JSON</button>
         <button type="button" class="hbtn" id="prManage">Quản lý</button>
@@ -1014,6 +1015,7 @@
   <select id="helpPicker" aria-label="Mục hướng dẫn"></select>
   <div id="guideTabs" role="tablist" aria-label="Mục hướng dẫn"></div>
   <article id="guide-t1" hidden>
+    <p>Trên bản web, chọn <b>Hồ sơ → Tạo hồ sơ mới</b> để bắt đầu từ dữ liệu mẫu. Trình duyệt giữ một bản tự lưu. Hãy <b>Xuất JSON</b> trước nếu muốn giữ bản đang dùng.</p>
     <p>Chọn tên hồ sơ ở đầu trang, rồi mở <b>Hồ sơ</b> để <b>Lưu</b>, <b>Lưu thành bản mới</b> hoặc <b>Quản lý</b>. Khi dùng bản trên mạng, chẳng hạn trên điện thoại, không có thư mục hồ sơ trên máy: dữ liệu tự lưu trong trình duyệt. Mở <b>Hồ sơ</b> rồi chọn <b>Xuất JSON</b> để tải file về máy, hoặc <b>Nhập JSON</b> để nạp lại file đã có.</p>
     <p>Mỗi dòng nhập được có nút × ở cuối dòng để xóa. Ứng dụng luôn hỏi lại trước khi xóa. Trên điện thoại, chạm tên mục ở thanh phía trên để sang mục khác.</p>
     <h3>Bạn muốn lập kế hoạch đến năm bao nhiêu tuổi?</h3>
@@ -1113,7 +1115,7 @@
     <p>Vàng, cổ phiếu và bất động sản có biểu đồ riêng. Mỗi điểm biểu thị mức tăng hoặc giảm trong một năm tính từ tháng gốc. Điểm dưới 0% là năm mất giá. Đường giá trị cho thấy kết quả tích lũy qua nhiều năm. Tiền thuê nhà được tính riêng ở Tab 2.</p>
     <p><b>Tăng trưởng kỳ vọng</b> là mức tăng bình quân theo lãi kép mà bạn muốn thử trong dài hạn. <b>Độ lệch chuẩn</b> cho biết mức độ thất thường. Đặt 20% vẫn có thể có năm tăng hoặc giảm hơn 20%.</p>
     <aside>100 triệu tăng 20% thành 120 triệu. Năm sau giảm 20% thì còn 96 triệu. Vì vậy khi đọc biểu đồ, hãy xem cả giá trị tích lũy sau nhiều năm.</aside>
-    <p>Trên màn hình hẹp, “Kỳ vọng” là tăng trưởng kỳ vọng mỗi năm, “Độ lệch” là độ lệch chuẩn và tỷ lệ cạnh tên tài sản là kết quả của kịch bản. Bấm <b>⟳ Tạo kịch bản mới</b> (nút <b>⟳</b> trên điện thoại) để thay diễn biến các năm của biểu đồ đó. Kéo một điểm để chỉnh riêng một năm. Thử cho cổ phiếu giảm vào năm đầu nghỉ hưu, rồi mở năm đó ở Tab 7 xem gia đình phải rút tiền từ đâu. Tạo lại kịch bản sẽ thay các điểm đã chỉnh.</p>
+    <p>Trên màn hình hẹp, “Kỳ vọng” là tăng trưởng kỳ vọng mỗi năm, “Độ lệch” là độ lệch chuẩn và tỷ lệ cạnh tên tài sản là kết quả của kịch bản. Bấm <b>⟳ Tạo kịch bản mới</b> (nút <b>⟳</b> trên điện thoại) để thay diễn biến các năm của biểu đồ đó. Dùng chuột kéo một điểm để chỉnh riêng một năm. Trên điện thoại, giữ điểm khoảng 350 ms đến khi viền sáng lên, rồi kéo lên hoặc xuống. Vuốt ngay để cuộn trang. Thử cho cổ phiếu giảm vào năm đầu nghỉ hưu, rồi mở năm đó ở Tab 7 xem gia đình phải rút tiền từ đâu. Tạo lại kịch bản sẽ thay các điểm đã chỉnh.</p>
     <p><b>Thử so sánh hai năm.</b> Nếu tháng gốc là 07/2026, điểm năm 0 ứng với 07/2026 đến hết 06/2027. Khi kéo điểm đó xuống −10%, cả năm giảm 10%. Mở Tab 7 để xem giá trị từng tháng, vì tiền mua thêm hoặc rút ra cũng làm số dư thay đổi.</p>
     <h3>3. Thử lãi vay thả nổi</h3>
     <p>Nhập mức trung tâm và biên độ (± điểm %) rồi bấm <b>⟳ Tạo kịch bản mới</b>. Mức 8% với dao động 2 điểm phần trăm tạo lãi từ 6% đến 10%. Có thể kéo điểm để sửa từng năm. Các khoản vay dùng chung đường này khi hết kỳ lãi cố định. Xem tiền trả mỗi tháng ở Tab 3.</p>
@@ -1125,7 +1127,7 @@
     <h3>Đọc hai biểu đồ và bảng năm</h3>
     <p>Ứng dụng tự tính từng tháng theo các đường lợi suất và lãi vay đang hiển thị ở Tab 6, kể cả điểm bạn kéo tay. Xem <b>tuổi bắt đầu thiếu tiền</b> trước. Nếu có thiếu, mở năm đó trong “Kế hoạch theo năm” để tìm khoản đến hạn, kể cả tiền mua nhà.</p>
     <h3>1. Tài sản theo thời gian — gia đình còn bao nhiêu?</h3>
-    <p>Đọc từ trái sang phải theo thời gian. Trục đứng của cả hai biểu đồ tính bằng tỷ đồng. Ví dụ 1,5 trên trục này là 1 tỷ 500 triệu đồng. Di chuột hoặc kéo ngón tay trên biểu đồ để xem tháng, tuổi và các khoản tiền. Vạch đứng liền đánh dấu lúc người chính nghỉ hưu. Vạch đứng nét đứt đánh dấu lúc mỗi người bắt đầu nhận lương hưu. Hai thời điểm này có thể khác nhau.</p>
+    <p>Đọc từ trái sang phải theo thời gian. Trục đứng của cả hai biểu đồ tính bằng tỷ đồng. Ví dụ 1,5 trên trục này là 1 tỷ 500 triệu đồng. Di chuột hoặc chạm biểu đồ để xem tháng, tuổi và các khoản tiền. Vuốt dọc để cuộn trang. Muốn sửa lợi suất hoặc lãi vay, mở Tab 6. Vạch đứng liền đánh dấu lúc người chính nghỉ hưu. Vạch đứng nét đứt đánh dấu lúc mỗi người bắt đầu nhận lương hưu. Hai thời điểm này có thể khác nhau.</p>
     <p><b>Đường liền nhiều màu</b> là tổng tài sản trước khi trừ nợ. Khi phải rút tài sản để chi, màu cho biết nguồn rút nhiều nhất. Nếu tiền đi qua MMF, màu có thể là tài sản đã bán để nạp vào MMF. Khi thu nhập đủ chi, màu cho biết nguồn thu lớn nhất. Đoạn đỏ “KHÔNG ĐỦ” là tháng thiếu tiền. Xem dòng “Màu đường tháng này” khi chọn một điểm.</p>
     <p><b>Chấm tròn viền màu</b> đánh dấu tháng bán tài sản để bổ sung MMF. Ví dụ viền vàng là bán vàng để dành tiền chi sau này. <b>▲ xanh</b> là khoản thu một lần ở Tab 5. <b>▼ đỏ</b> là khoản chi một lần ở Tab 3. Đưa con trỏ đến tháng đó để xem tên và số tiền.</p>
     <p><b>Nét đứt xám</b> cho biết số tài sản đó mua được bao nhiêu theo giá hôm nay. Nếu đường liền tăng nhưng đường xám đi ngang, số tiền tăng vừa đủ bù giá cả tăng. <b>Nét đứt nâu</b> là phương án so sánh nếu bán hết nhà đất hiện có từ đầu để gửi tiết kiệm, vẫn trả nợ cũ và chỉ vay mới ngoài nhà đất.</p>
@@ -1218,17 +1220,17 @@
 <script src="core/strategy.js?v=20261219-31"></script>
 <script src="core/series.js?v=20261219-32"></script>
 <script src="core/profiles.js"></script>
-<script src="state/defaults.js?v=20261219-9"></script>
+<script src="state/defaults.js?v=20261220-40"></script>
 <script src="state/persist.js?v=20261219-8"></script>
 <script src="ui/common.js?v=20261220-12"></script>
 <script src="ui/setup.js?v=20261220-1"></script>
 <script src="ui/debt.js?v=20261220-1"></script>
 <script src="ui/bhxh.js?v=20261220-1"></script>
-<script src="ui/investment.js?v=20261220-12"></script>
+<script src="ui/investment.js?v=20261220-40"></script>
 <script src="ui/strategy.js?v=20261220-1"></script>
-<script src="ui/results.js?v=20261220-34"></script>
+<script src="ui/results.js?v=20261220-40"></script>
 <script src="ui/compare.js?v=20261219-46"></script>
-<script src="ui/profiles.js?v=20261220-1"></script>
+<script src="ui/profiles.js?v=20261220-40"></script>
 <script src="new2-ui/trail.js?v=12"></script>
 <script src="ui/app.js?v=20261220-12"></script>
 <script>

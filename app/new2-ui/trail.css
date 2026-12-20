@@ -294,3 +294,12 @@ body:has(#guide[open]) {overflow:hidden}
   #t6 .scenario-fields,#t6 .top label {gap:2px}
   #t6 .top input {width:44px}
 }
+
+
+#t6 .svgbox svg,#t7 .svgbox svg {touch-action:pan-y}
+#t6 .hold-ready {stroke:#075d56;stroke-width:3;animation:chart-point-ready .6s ease-out infinite alternate}
+@keyframes chart-point-ready {to {stroke-width:6;filter:drop-shadow(0 0 3px #48b5a3)}}
+@media(prefers-reduced-motion:reduce) {#t6 .hold-ready {animation:none}}
+@media(max-width:760px) {
+  #t7 .svgbox {width:auto;margin-inline:-12px}
+}

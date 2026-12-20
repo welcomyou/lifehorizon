@@ -5,6 +5,53 @@
    Biểu đồ lãi vay thứ tư là đường bậc thang từ debtFloatingRates; có bộ sinh
    kịch bản lãi riêng theo năm, không dùng mô hình lợi suất tài sản. */
 /* ---- Trình kéo lợi suất: hiển thị điểm THEO NĂM cho gọn; chuỗi chi tiết THEO THÁNG (ẩn) dùng tính NAV từng tháng ---- */
+/* A quick swipe scrolls; only a stationary hold on a point starts editing. */
+function bindChartDrag(svg, start, move, end){
+  svg.addEventListener('pointerdown', function(ev){ if(ev.pointerType !== 'touch' && (ev.button === undefined || ev.button === 0)) start(ev); });
+  svg.addEventListener('pointermove', function(ev){ if(ev.pointerType !== 'touch') move(ev); });
+  svg.addEventListener('pointerup', function(ev){ if(ev.pointerType !== 'touch') end(ev); });
+  svg.addEventListener('pointercancel', function(ev){ if(ev.pointerType !== 'touch') end(ev); });
+
+  var initial, dot, timer, armed;
+  function coords(touch){
+    return {clientX:touch.clientX, clientY:touch.clientY, preventDefault:function(){}};
+  }
+  function finish(){
+    clearTimeout(timer);
+    if(armed){ dot.classList.remove('hold-ready'); end({}); }
+    initial = dot = null;
+    armed = false;
+  }
+  svg.addEventListener('touchstart', function(ev){
+    finish();
+    if(ev.touches.length !== 1) return;
+    var target = ev.target.closest('circle[data-y]');
+    if(!target) return;
+    dot = target;
+    initial = ev.changedTouches[0];
+    timer = setTimeout(function(){
+      if(!svg.isConnected){ finish(); return; }
+      armed = true;
+      start(coords(initial), Number(dot.dataset.y));
+      dot.classList.add('hold-ready');
+    },350);
+  }, {passive:true});
+  svg.addEventListener('touchmove', function(ev){
+    if(!initial) return;
+    var touch = Array.from(ev.touches).find(function(t){return t.identifier === initial.identifier;});
+    if(!touch || ev.touches.length !== 1){ finish(); return; }
+    if(!armed){
+      if(Math.hypot(touch.clientX-initial.clientX,touch.clientY-initial.clientY)>7) finish();
+      return;
+    }
+    if(!ev.cancelable){ finish(); return; }
+    ev.preventDefault();
+    move(coords(touch));
+  }, {passive:false});
+  svg.addEventListener('touchend', finish);
+  svg.addEventListener('touchcancel', finish);
+}
+
 function renderSeriesChart(boxId, key, title, color){
   /* R08 — kỳ mô phỏng sai: không dựng biểu đồ theo dữ liệu kỳ đó, hiện gợi ý sửa */
   var box0 = $(boxId);
@@ -108,9 +155,9 @@ function renderSeriesChart(boxId, key, title, color){
   }
   function idxUpTo(i2){ var vv=1; for(var q=0;q<=i2;q++) vv *= (1+arr[q]); return vv; }
   function nearestYear(px){ var mi = (px-L)/(W-L-R)*(n-1); return Math.max(0, Math.min(nY-1, Math.round((mi-11)/12))); } // Xy(j) = X(12j+11) → nghịch đảo theo j
-  svg.addEventListener('pointerdown', function(ev){
+  function startDrag(ev, year){
     var pt = toView(ev);
-    var j2 = nearestYear(pt.x);
+    var j2 = year === undefined ? nearestYear(pt.x) : year;
     dragging = j2;
     tip.style.display = 'none'; hoverI = -1;
     /* Keep the monthly pattern when editing an annual total: preserve the
@@ -122,8 +169,8 @@ function renderSeriesChart(boxId, key, title, color){
     var c = svg.querySelector('circle[data-y="'+j2+'"]'); if(c) c.setAttribute('r',String(pd));
     if(svg.setPointerCapture){ try{ svg.setPointerCapture(ev.pointerId); }catch(e){} }
     ev.preventDefault();
-  });
-  svg.addEventListener('pointermove', function(ev){
+  }
+  function moveDrag(ev){
     var pt = toView(ev);
     if(dragging < 0){ /* hover: hiện thông tin NĂM (lợi suất gộp + NAV cuối năm) */
       var jh = nearestYear(pt.x);
@@ -156,7 +203,7 @@ function renderSeriesChart(boxId, key, title, color){
     var pth = svg.querySelector('#idx-'+key); if(pth) pth.setAttribute('d', idxPath());
     var b = $('badge-'+key); if(b) b.textContent = (W<660?'':'Kịch bản này ')+pct(cagrYearly(arr));
     var lv = $('live-'+key); if(lv) lv.textContent = 'năm '+dragging+': '+(r*100).toFixed(1).replace('.',',')+'%';
-  });
+  }
   svg.addEventListener('pointerleave', function(){
     tip.style.display = 'none';
     if(hoverI >= 0){ var cp = svg.querySelector('circle[data-y="'+hoverI+'"]'); if(cp) cp.setAttribute('r',String(pr)); }
@@ -174,8 +221,7 @@ function renderSeriesChart(boxId, key, title, color){
     // Trì hoãn vẽ lại khỏi chuỗi pointerup: tránh phá huỷ phần tử đang giữ pointer capture
     setTimeout(function(){ refresh(); }, 0);
   }
-  svg.addEventListener('pointerup', endDrag);
-  svg.addEventListener('pointercancel', endDrag);
+  bindChartDrag(svg, startDrag, moveDrag, endDrag);
 }
 
 /* Kịch bản lãi vay: đường bậc thang theo năm, dùng chung cho mọi khoản thả nổi.
@@ -238,12 +284,12 @@ function renderDebtRateChart(){
     tip.style.display='block';tip.style.left=Math.max(4,Math.min(px+12,cr.width-tip.offsetWidth-4))+'px';
     tip.style.top=Math.max(4,Math.min(ev.clientY-cr.top-20,cr.height-tip.offsetHeight-4))+'px';
   }
-  svg.addEventListener('pointerdown',function(ev){
-    drag=nearest(point(ev).x);changed=false;tip.style.display='none';
+  function startDrag(ev, year){
+    drag=year === undefined ? nearest(point(ev).x) : year;changed=false;tip.style.display='none';
     if(svg.setPointerCapture)try{svg.setPointerCapture(ev.pointerId);}catch(e){}
     ev.preventDefault();
-  });
-  svg.addEventListener('pointermove',function(ev){
+  }
+  function moveDrag(ev){
     var p=point(ev);
     if(drag<0){
       var y=nearest(p.x);
@@ -262,7 +308,7 @@ function renderDebtRateChart(){
     }
     svg.querySelector('#debtRatePath').setAttribute('d',stepPath());
     $('debtRateLive').textContent='năm '+drag+': '+vnNumStr(v)+'%/năm';showTip(drag,ev);
-  });
+  }
   svg.addEventListener('pointerleave',function(){tip.style.display='none';if(hover>=0){var c=svg.querySelector('circle[data-y="'+hover+'"]');if(c)c.setAttribute('r',String(pr));}hover=-1;});
   function end(ev){
     if(drag<0)return;
@@ -274,7 +320,7 @@ function renderDebtRateChart(){
     }
     if(changed)setTimeout(function(){refresh();},0);
   }
-  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+  bindChartDrag(svg, startDrag, moveDrag, end);
 }
 
 async function resetInvestmentDefaults(group){

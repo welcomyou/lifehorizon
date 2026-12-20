@@ -15,7 +15,7 @@ var state = {
      activePerson: sub-tab đang mở (0 = người chính, i = extraPeople[i-1]); mainName = tên hiển thị
      của người chính (chỉ dùng nhãn). Pha thu nhập mở "đến nghỉ hưu" (toY=null) vẫn chạy đến hết
      tháng đủ tuổi của NGƯỜI CHÍNH — thu nhập riêng của người thêm nhập pha năm tường minh. */
-  mainName:'', extraPeople:[], activePerson:0,
+  mainName:'Nguyễn Văn A', extraPeople:[], activePerson:0,
   /* Tab 2 — chỉ lương đóng BHXH; lương thực tế đã bỏ (tài sản hiện tại phản ánh tích luỹ quá khứ) */
   periods:[
     {from:'2013-01', to:'2020-06', type:'dn', bh:10000000, growth:5},

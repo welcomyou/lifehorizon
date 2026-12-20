@@ -1312,7 +1312,7 @@ test('M1: riskCheck chạy qua cùng luồng nhiều người, không đổi sta
 test('M1: migrate v4 — bản cũ thêm mảng rỗng; extraPeople hợp lệ giữ nguyên; hỏng chuẩn hoá về mặc định',()=>{
   let c=fresh(1);
   const v3=JSON.parse(JSON.stringify(c.state));
-  v3.schemaVersion=3;
+  v3.schemaVersion=3; v3.mainName='';
   let s=c.migrateState(v3);
   assert.equal(s.schemaVersion,12);assert.strictEqual(JSON.stringify(s.extraPeople),'[]');assert.equal(s.activePerson,0);assert.equal(s.mainName,'');
   const v4=JSON.parse(JSON.stringify(c.state));
