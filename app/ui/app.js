@@ -286,7 +286,7 @@ document.querySelectorAll('input, select').forEach(function(el){
 });
 
 /* ===== Phục hồi dữ liệu đã lưu (nếu có) trước khi render lần đầu — F5 giữ nguyên mọi cấu hình & chuỗi lãi suất ===== */
-loadState();
+var restoredSession = loadState();
 writeInputs();
 seedMoneyGood(document);
 refresh();

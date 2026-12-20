@@ -29,6 +29,7 @@ var prSavedFlashUntil = 0, prSavedFlashTimer = null;
 
 /* ===== Gọi API của app/server.js — fetch tương đối; lỗi trả Error (status, conflict) ===== */
 function prApi(method, path, body){
+  if(prService && prService.browser) return browserProfileRequest(method,path,body);
   if(typeof fetch !== 'function') return Promise.reject(new Error('Trình duyệt không có fetch'));
   var headers = {'Accept':'application/json'};   /* đợt 101 — nói trước app chỉ nhận JSON */
   if(body !== undefined) headers['Content-Type'] = 'application/json';
@@ -196,7 +197,7 @@ function prRefreshList(){
   return prApi('GET','/api/profiles').then(function(r){
     var svc = prServiceList(r);
     if(!svc) return Promise.reject(new Error('Danh sách hồ sơ không đúng dạng'));
-    prService = { dir:svc.dir || prService.dir };
+    prService.dir = svc.dir || prService.dir;
     prList = svc.list;
     prRenderBar();
   }).catch(function(){ /* giữ danh sách cũ */ });
@@ -216,9 +217,10 @@ function prRenderBar(){
   ['prSave','prSaveAs'].forEach(function(id){ var b=$(id); if(b)b.disabled = !prService; });
   /* Đợt 101 — bản web: hai nút Lưu không làm được gì nên KHÔNG hiện (khóa mờ chỉ gây bối rối); thay bằng
      đúng hai việc làm được trên web — tải bản đang mở về máy và nạp lại từ file. */
-  var onWeb = !prService;
-  ['prSave','prSaveAs'].forEach(function(id){ var b=$(id); if(b)b.hidden = onWeb; });
-  ['prExportBtn','prImportBtn','prNewWeb'].forEach(function(id){ var b=$(id); if(b)b.hidden = !onWeb; });
+  var onWeb = !prService || prService.browser === true;
+  ['prSave','prSaveAs'].forEach(function(id){ var b=$(id); if(b)b.hidden = !prService; });
+  var create = $('prNewWeb'); if(create) create.hidden = !(prService && prService.browser);
+  ['prExportBtn','prImportBtn'].forEach(function(id){ var b=$(id); if(b)b.hidden = !onWeb; });
 
   /* Thanh nằm TRÊN NỀN XANH header (đợt 10): chỉ dùng màu sáng — .ps-saved/.ps-dirty/.ps-err */
   var html = '';
@@ -227,7 +229,9 @@ function prRenderBar(){
       (prOfflineImported ? ' Đã nhập hồ sơ <b>'+esc(prOfflineImported)+'</b> từ file vào phiên làm việc.' : '');
   } else {
     if(prLastSaveError) html += '<span class="ps-err">⚠ Không lưu được: '+esc(prLastSaveError)+'</span> · ';
-    if(!prOpen){
+    if(!prOpen && prService.browser){
+      html += '<button type="button" class="hbtn primary" id="prFirstSave">Lưu hồ sơ hiện tại</button>';
+    } else if(!prOpen){
       html += prList.length
         ? 'Chưa mở hồ sơ nào — đang dùng dữ liệu trong trình duyệt. Chọn ở danh sách, hoặc bấm <b>Lưu</b> để tạo hồ sơ.'
         : 'Thư mục hồ sơ trống — tạo hồ sơ đầu tiên từ dữ liệu đang có. <button type="button" class="hbtn primary" id="prFirstSave">＋ Tạo hồ sơ đầu tiên</button>';
@@ -237,7 +241,7 @@ function prRenderBar(){
       html += '<b class="ps-dirty">● Có thay đổi chưa lưu</b>'+
         ' <button type="button" class="hbtn" id="prDiscard" title="Bỏ toàn bộ thay đổi từ lần lưu cuối — quay về đúng bản trong file hồ sơ">↺ Bỏ thay đổi</button>';
     } else if(Date.now() < prSavedFlashUntil){
-      html += '<b class="ps-saved">✓ Đã lưu vào file</b>';
+      html += prService.browser ? '<b class="ps-saved">✓ Đã lưu trong trình duyệt</b>' : '<b class="ps-saved">✓ Đã lưu vào file</b>';
     }
   }
   if(prDraftBanner){
@@ -322,6 +326,7 @@ function prMarkSaved(revision, savedAt){
   prOpen.revision = revision;
   prOpen.savedAt = savedAt || prOpen.savedAt;
   setOpenProfileMeta({ file:prOpen.file, id:prOpen.id, name:prOpen.name, revision:revision, savedAt:prOpen.savedAt });
+  if(prService && prService.browser){ savedOpenId = prOpen.id; saveState(); }
   prSavedSignature = stateSignature;
   prLastSaveError = '';
   prSavedFlashUntil = Date.now()+5000;
@@ -382,7 +387,7 @@ function prDialogSaveAs(){
     appDialog({title:'Lưu thành hồ sơ mới', html:
       '<label for="prAsName">Tên hồ sơ</label><input id="prAsName" maxlength="60" value="'+esc(defName)+'">'+
       '<label for="prAsDesc" style="margin-top:8px">Ghi chú (tùy chọn)</label><textarea id="prAsDesc" rows="2"></textarea>'+
-      '<div class="hint">Hồ sơ được ghi thành một file JSON trong thư mục hồ sơ; tên hiển thị đổi sau được, mã file giữ nguyên.</div>',
+      (prService.browser ? '<div class="hint">Lưu trên trình duyệt này. Xuất JSON để sao lưu hoặc chuyển máy.</div>' : '<div class="hint">Hồ sơ được ghi thành một file JSON trong thư mục hồ sơ.</div>'),
       okText:'Lưu hồ sơ', cancelText:'Huỷ'})
     .then(function(ok){
       if(!ok){ resolve(false); return; }
@@ -407,20 +412,7 @@ function prDialogSaveAs(){
   });
 }
 function prNew(){
-  if(!prService){
-    appDialog({
-      title:'Tạo hồ sơ mới',
-      html:'<p>Hồ sơ mới bắt đầu từ dữ liệu mẫu và sẽ thay bản đang tự lưu trong trình duyệt này.</p><p>Để giữ bản hiện tại, đóng hộp thoại rồi chọn <b>Xuất JSON</b> trong menu Hồ sơ.</p>',
-      okText:'Tạo hồ sơ', cancelText:'Giữ bản hiện tại', danger:true
-    }).then(function(ok){
-      if(!ok) return;
-      prOfflineImported = '';
-      prRiskRun = null;
-      prApplyState({state:defaultState, viewState:{tab:'t1'}});
-      prRenderBar();
-    });
-    return;
-  }
+  if(!prService) return;
   prGuardDirty(function(){
     appDialog({title:'Hồ sơ mới — bắt đầu từ dữ liệu mẫu',
       html:'<label for="prNewName">Tên hồ sơ</label><input id="prNewName" maxlength="60" value="Hồ sơ mới">'+
@@ -458,9 +450,9 @@ function prGuardDirty(then){
   var name = prOpen ? prOpen.name : 'dữ liệu trong trình duyệt';
   appDialog({title:'Có thay đổi chưa lưu',
     html:'Thay đổi đang có chưa lưu vào <b>'+esc(name)+'</b>. Lưu trước khi chuyển?',
-    okText: prOpen ? 'Lưu và chuyển' : 'Chưa có hồ sơ để lưu — chuyển luôn', cancelText:'Chưa'})
+    okText: (prOpen || (prService && prService.browser)) ? 'Lưu và chuyển' : 'Chưa có hồ sơ để lưu — chuyển luôn', cancelText:'Chưa'})
   .then(function(save){
-    if(save && prOpen){ prDoSave().then(function(ok){ if(ok) then(); }); return; }
+    if(save && (prOpen || (prService && prService.browser))){ prDoSave().then(function(ok){ if(ok) then(); }); return; }
     if(save){ then(); return; }
     appDialog({title:'Bỏ thay đổi?', html:'Bỏ toàn bộ thay đổi chưa lưu và chuyển luôn?', okText:'Bỏ thay đổi, chuyển luôn', cancelText:'Ở lại', danger:true})
     .then(function(discard){ if(discard) then(); });
@@ -506,7 +498,7 @@ function prRenderManage(){
         '<button type="button" class="btn mini ghost" data-mclone="'+esc(e.file)+'">Nhân bản</button> '+
         '<button type="button" class="btn mini" data-mdel="'+esc(e.file)+'">Xóa</button></td></tr>';
     }).join('');
-    listHtml = '<div class="hint" style="margin-bottom:6px">Thư mục: <code>'+esc(prService.dir)+'</code>. Xóa chuyển file vào <code>_trash</code> để còn khôi phục; mỗi lần ghi đè chép bản cũ vào <code>_history</code>.</div>'+
+    listHtml = (prService.browser ? '<p>Hồ sơ lưu trong trình duyệt này. Xuất JSON trước khi xóa dữ liệu trang.</p>' : '<div class="hint" style="margin-bottom:6px">Thư mục: <code>'+esc(prService.dir)+'</code>. Xóa chuyển file vào <code>_trash</code> để còn khôi phục; mỗi lần ghi đè chép bản cũ vào <code>_history</code>.</div>')+
       '<div class="scroll" style="max-height:420px"><table><thead><tr><th>Hồ sơ</th><th>Sửa lúc</th><th>Lần lưu</th><th>Thao tác</th></tr></thead><tbody>'+
       (rows || '<tr><td colspan="4" style="text-align:left">Chưa có hồ sơ nào.</td></tr>')+
       '</tbody></table></div>';
@@ -562,13 +554,13 @@ function prManageClone(file){
 function prDeleteByFile(file, then){
   var isOpen = prOpen && prOpen.file === file;
   var extra = isOpen ? '<div class="hint" style="margin-top:6px">Dữ liệu đang hiển thị vẫn còn trong trình duyệt — chỉ file hồ sơ bị xóa.</div>' : '';
-  appDialog({title:'Xóa hồ sơ?', html:'<b>'+esc(file)+'</b> sẽ chuyển vào thư mục <code>_trash</code> (đổi tên đủ ngày giờ để khôi phục khi cần).'+extra, okText:'Xóa', cancelText:'Huỷ', danger:true})
+  appDialog({title:'Xóa hồ sơ?', html:'<b>'+esc(file)+(prService.browser ? '</b> sẽ bị xóa vĩnh viễn khỏi trình duyệt.' : '</b> sẽ chuyển vào thư mục <code>_trash</code> (đổi tên đủ ngày giờ để khôi phục khi cần).')+extra, okText:'Xóa', cancelText:'Huỷ', danger:true})
   .then(function(ok){
     if(!ok) return;
     prApi('DELETE','/api/profiles/file/'+encodeURIComponent(file))
     .then(function(){
       if(isOpen){
-        prOpen = null; setOpenProfileMeta(null); prDraftBanner = null; prRiskRun = null;
+        prOpen = null; savedOpenId = null; setOpenProfileMeta(null); prDraftBanner = null; prRiskRun = null;
         prRenderRiskOut(); prRenderBar();
       }
       prRefreshList();
@@ -689,11 +681,17 @@ function profileBarInit(){
   /* Đợt 101 — chỉ bật chế độ dịch vụ hồ sơ khi câu trả lời ĐÚNG DẠNG. Bản web tĩnh trả trang HTML 200
      cho /api/profiles (và PUT bị 405): trước đây bị nhận là "có dịch vụ, thư mục trống" → người dùng
      điện thoại không lưu được hồ sơ. Sai dạng / không phải JSON → catch → offline (tự lưu trình duyệt). */
-  prApi('GET','/api/profiles').then(function(r){
+  prApi('GET','/api/profiles').catch(function(error){
+    var pages = typeof location !== 'undefined' && location.hostname.endsWith('.pages.dev');
+    if(!pages && !error.notService && error.status !== 404) throw error;
+    if(typeof browserProfileRequest !== 'function') throw error;
+    return browserProfileRequest('GET','/api/profiles').then(function(list){ list.browser=true; return list; });
+  }).then(function(r){
     var svc = prServiceList(r);
     if(!svc) return Promise.reject(new Error('Danh sách hồ sơ không đúng dạng'));
-    prService = { dir:svc.dir };
+    prService = { dir:svc.dir, browser:!!r.browser };
     prList = svc.list;
+    if(prService.browser && typeof restoredSession !== 'undefined' && !restoredSession) prSavedSignature = stateSignature;
     var meta = getOpenProfileMeta();
     /* Đợt 88 — ghép hồ sơ theo cặp nguyên tử state+openId trong bản lưu (persist.js): savedOpenId
        là nơi tin cậy vì đi CÙNG state; meta "đang mở" là con trỏ rời rạc, tab khác có thể ghi lệch
@@ -708,7 +706,9 @@ function profileBarInit(){
         /* Làm việc dở phiên trước nằm trong localStorage: nếu khớp file thì coi như đã lưu,
            nếu lệch thì hiển thị "có thay đổi chưa lưu" cho đúng. Đợt 89 — so theo stateSig:
            lệch mỗi lựa chọn xem (activePerson) vẫn coi như khớp. */
-        var same = p.state && stateSig(p.state) === stateSig(state);
+        var savedState = p.state;
+        if(prService.browser && savedState) savedState = Object.assign({},savedState,{allocPolicy:state.allocPolicy});
+        var same = savedState && stateSig(savedState) === stateSig(state);
         prSavedSignature = same ? stateSignature : '';
         prBaselinePending = false;
         prRenderBar();

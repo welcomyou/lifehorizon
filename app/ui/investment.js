@@ -6,47 +6,73 @@
    kịch bản lãi riêng theo năm, không dùng mô hình lợi suất tài sản. */
 /* ---- Trình kéo lợi suất: hiển thị điểm THEO NĂM cho gọn; chuỗi chi tiết THEO THÁNG (ẩn) dùng tính NAV từng tháng ---- */
 /* A quick swipe scrolls; only a stationary hold on a point starts editing. */
-function bindChartDrag(svg, start, move, end){
+function bindChartDrag(svg, tip, start, move, end){
   svg.addEventListener('pointerdown', function(ev){ if(ev.pointerType !== 'touch' && (ev.button === undefined || ev.button === 0)) start(ev); });
   svg.addEventListener('pointermove', function(ev){ if(ev.pointerType !== 'touch') move(ev); });
   svg.addEventListener('pointerup', function(ev){ if(ev.pointerType !== 'touch') end(ev); });
   svg.addEventListener('pointercancel', function(ev){ if(ev.pointerType !== 'touch') end(ev); });
 
-  var initial, dot, timer, armed;
-  function coords(touch){
-    return {clientX:touch.clientX, clientY:touch.clientY, preventDefault:function(){}};
+  var initial, dot, timer, armed, offsetY, hideTimer;
+  function preview(finger){
+    var rect = dot.getBoundingClientRect();
+    move({clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2,preview:true});
+    positionTouchTip(tip,finger);
   }
   function finish(){
     clearTimeout(timer);
-    if(armed){ dot.classList.remove('hold-ready'); end({}); }
+    if(!initial) return;
+    if(armed) end({});
+    var selected = dot;
+    selected.classList.remove('hold-ready');
+    hideTimer = setTimeout(function(){
+      selected.classList.remove('finger-point');
+      tip.style.display='none';
+    },1800);
     initial = dot = null;
     armed = false;
   }
   svg.addEventListener('touchstart', function(ev){
     finish();
     if(ev.touches.length !== 1) return;
-    var target = ev.target.closest('circle[data-y]');
-    if(!target) return;
-    dot = target;
-    initial = ev.changedTouches[0];
+    clearTimeout(hideTimer);
+    var old = svg.querySelector('.finger-point');
+    if(old) old.classList.remove('finger-point');
+    var finger = ev.touches[0], distance = Infinity, bestScore = Infinity;
+    svg.querySelectorAll('circle[data-y]').forEach(function(point){
+      var rect = point.getBoundingClientRect();
+      var dx = rect.left+rect.width/2-finger.clientX;
+      var dy = rect.top+rect.height/2-finger.clientY;
+      var d = Math.hypot(dx,dy);
+      var score = d <= 18 ? d : 19 + Math.abs(dx);
+      if(score < bestScore){ bestScore=score; distance=d; dot=point; offsetY=dy; }
+    });
+    if(!dot) return;
+    initial = finger;
+    dot.classList.add('finger-point');
+    preview(finger);
+    if(distance>18) return;
     timer = setTimeout(function(){
       if(!svg.isConnected){ finish(); return; }
       armed = true;
-      start(coords(initial), Number(dot.dataset.y));
+      start({clientX:finger.clientX,clientY:finger.clientY,preventDefault:function(){}}, Number(dot.dataset.y));
       dot.classList.add('hold-ready');
+      preview(finger);
     },350);
   }, {passive:true});
   svg.addEventListener('touchmove', function(ev){
     if(!initial) return;
-    var touch = Array.from(ev.touches).find(function(t){return t.identifier === initial.identifier;});
-    if(!touch || ev.touches.length !== 1){ finish(); return; }
+    var touch = ev.touches[0];
+    if(ev.touches.length !== 1 || !ev.cancelable){ finish(); return; }
     if(!armed){
-      if(Math.hypot(touch.clientX-initial.clientX,touch.clientY-initial.clientY)>7) finish();
+      if(Math.hypot(touch.clientX-initial.clientX,touch.clientY-initial.clientY)>7){
+        finish();
+        tip.style.display='none';
+      }
       return;
     }
-    if(!ev.cancelable){ finish(); return; }
     ev.preventDefault();
-    move(coords(touch));
+    move({clientX:touch.clientX,clientY:touch.clientY+offsetY});
+    preview(touch);
   }, {passive:false});
   svg.addEventListener('touchend', finish);
   svg.addEventListener('touchcancel', finish);
@@ -172,7 +198,7 @@ function renderSeriesChart(boxId, key, title, color){
   }
   function moveDrag(ev){
     var pt = toView(ev);
-    if(dragging < 0){ /* hover: hiện thông tin NĂM (lợi suất gộp + NAV cuối năm) */
+    if(dragging < 0 || ev.preview){ /* hover: hiện thông tin NĂM (lợi suất gộp + NAV cuối năm) */
       var jh = nearestYear(pt.x);
       var rh = yearRet(jh);
       var ivh = idxUpTo(Math.min(n-1, 12*jh+11)); // NAV tại cuối năm jh
@@ -204,7 +230,7 @@ function renderSeriesChart(boxId, key, title, color){
     var b = $('badge-'+key); if(b) b.textContent = (W<660?'':'Kịch bản này ')+pct(cagrYearly(arr));
     var lv = $('live-'+key); if(lv) lv.textContent = 'năm '+dragging+': '+(r*100).toFixed(1).replace('.',',')+'%';
   }
-  svg.addEventListener('pointerleave', function(){
+  svg.addEventListener('pointerleave', function(ev){ if(ev.pointerType==='touch') return;
     tip.style.display = 'none';
     if(hoverI >= 0){ var cp = svg.querySelector('circle[data-y="'+hoverI+'"]'); if(cp) cp.setAttribute('r',String(pr)); }
     hoverI = -1;
@@ -221,7 +247,7 @@ function renderSeriesChart(boxId, key, title, color){
     // Trì hoãn vẽ lại khỏi chuỗi pointerup: tránh phá huỷ phần tử đang giữ pointer capture
     setTimeout(function(){ refresh(); }, 0);
   }
-  bindChartDrag(svg, startDrag, moveDrag, endDrag);
+  bindChartDrag(svg, tip, startDrag, moveDrag, endDrag);
 }
 
 /* Kịch bản lãi vay: đường bậc thang theo năm, dùng chung cho mọi khoản thả nổi.
@@ -291,7 +317,7 @@ function renderDebtRateChart(){
   }
   function moveDrag(ev){
     var p=point(ev);
-    if(drag<0){
+    if(drag<0 || ev.preview){
       var y=nearest(p.x);
       if(hover>=0&&hover!==y){var old=svg.querySelector('circle[data-y="'+hover+'"]');if(old)old.setAttribute('r',String(pr));}
       var c=svg.querySelector('circle[data-y="'+y+'"]');if(c)c.setAttribute('r',String(ph));hover=y;showTip(y,ev);return;
@@ -309,7 +335,7 @@ function renderDebtRateChart(){
     svg.querySelector('#debtRatePath').setAttribute('d',stepPath());
     $('debtRateLive').textContent='năm '+drag+': '+vnNumStr(v)+'%/năm';showTip(drag,ev);
   }
-  svg.addEventListener('pointerleave',function(){tip.style.display='none';if(hover>=0){var c=svg.querySelector('circle[data-y="'+hover+'"]');if(c)c.setAttribute('r',String(pr));}hover=-1;});
+  svg.addEventListener('pointerleave',function(ev){if(ev.pointerType==='touch')return;tip.style.display='none';if(hover>=0){var c=svg.querySelector('circle[data-y="'+hover+'"]');if(c)c.setAttribute('r',String(pr));}hover=-1;});
   function end(ev){
     if(drag<0)return;
     var selected=drag;drag=-1;try{if(svg.hasPointerCapture&&svg.hasPointerCapture(ev.pointerId))svg.releasePointerCapture(ev.pointerId);}catch(e){}
@@ -320,7 +346,7 @@ function renderDebtRateChart(){
     }
     if(changed)setTimeout(function(){refresh();},0);
   }
-  bindChartDrag(svg, startDrag, moveDrag, end);
+  bindChartDrag(svg, tip, startDrag, moveDrag, end);
 }
 
 async function resetInvestmentDefaults(group){

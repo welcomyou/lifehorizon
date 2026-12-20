@@ -181,7 +181,9 @@ function appDialog(opt){
       if(e.key === 'Escape'){ e.preventDefault(); done(false); }
       else if(e.key === 'Enter'){ e.preventDefault(); done(opt.danger ? document.activeElement === okB : true); }
     }
-    mask.onclick = function(ev){ if(ev.target === mask) done(false); }; // bấm vùng nền mờ = huỷ
+    var pressedBackdrop = false;
+    mask.onpointerdown = function(ev){ pressedBackdrop = ev.target === mask; };
+    mask.onclick = function(ev){ if(pressedBackdrop && ev.target === mask) done(false); }; // bấm vùng nền mờ = huỷ
     mask.classList.add('show');
     try{ (opt.danger && cancelB ? cancelB : okB).focus(); }catch(e){}
     document.addEventListener('keydown', onKey, true);
@@ -257,10 +259,11 @@ function bindDel(b, act, ask){
   b.addEventListener('pointerdown', function(ev){
     if(ev.button !== 0) return;
     ev.preventDefault();
+    if(ev.pointerType === 'touch') return;
     delGuard = Date.now();
     run();
   });
-  b.addEventListener('click', function(){ if(Date.now() - delGuard < 400) return; run(); });
+  b.addEventListener('click', function(ev){ if((!ev || ev.pointerType !== 'touch') && Date.now() - delGuard < 400) return; run(); });
 }
 
 /* R02 — gieo giá trị tốt ban đầu cho mọi ô tiền từ chính giá trị đã render (= state) */
@@ -324,4 +327,14 @@ function riskSummaryHtml(r){
 function chartW(box, def){
   try{ if(typeof uiChartWidth === 'function' && box) return uiChartWidth(box, def); }catch(e){}
   return def;
+}
+
+
+// Place finger previews outside the contact area, with room for the sticky navigation.
+function positionTouchTip(tip, finger){
+  var host = tip.parentElement.getBoundingClientRect();
+  var top = finger.clientY - tip.offsetHeight - 58;
+  if(top < 52) top = finger.clientY + 54;
+  tip.style.left = Math.max(4, (host.width-tip.offsetWidth)/2)+'px';
+  tip.style.top = Math.max(52,Math.min(top,innerHeight-tip.offsetHeight-8))-host.top+'px';
 }

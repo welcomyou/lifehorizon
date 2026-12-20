@@ -179,7 +179,7 @@ function drawMainChart(sim){
       tt.style.display = 'none'; hl.style.display = 'none';
       marks.forEach(function(m){ m.style.display = 'none'; });
     }
-    ov.addEventListener('pointermove', function(ev){
+    function inspectPoint(ev){
       var r = svg.getBoundingClientRect();
       var vx = (ev.clientX - r.left)*(W/r.width);
       var i = Math.max(0, Math.min(n-1, Math.round((vx-L)/(W-L-R)*n)-1)); /* U03: trục đã dịch 1 bước cho điểm ban đầu */
@@ -226,8 +226,19 @@ function drawMainChart(sim){
       var lx = px + 14; if(lx + tt.offsetWidth > cr.width - 4) lx = Math.max(4,px - tt.offsetWidth - 14);
       var ly = Math.max(4, Math.min(ev.clientY - cr.top - 14, cr.height - tt.offsetHeight - 4));
       tt.style.left = lx+'px'; tt.style.top = ly+'px';
+      if(ev.pointerType==='touch') positionTouchTip(tt,ev);
+    }
+    var hideTimer;
+    ov.addEventListener('pointerdown',function(ev){
+      clearTimeout(hideTimer);
+      if(ev.pointerType==='touch') inspectPoint(ev);
     });
-    ov.addEventListener('pointerleave', hide);
+    ov.addEventListener('pointermove',inspectPoint);
+    ov.addEventListener('pointercancel',hide);
+    ov.addEventListener('pointerleave',function(ev){
+      if(ev.pointerType==='touch') hideTimer=setTimeout(hide,2200);
+      else hide();
+    });
   })();
 }
 /* ===== Biểu đồ giá trị TỪNG NHÓM tài sản theo TỪNG THÁNG (Tab 7) ===== */
@@ -283,7 +294,7 @@ function drawAllocChart(sim){
     if(hasDebt)marks.push(svg.querySelector('#acCD'));
     marks.push(svg.querySelector('#acCT'));
     function hide(){ tt.style.display='none'; hl.style.display='none'; marks.forEach(function(m){ m.style.display='none'; }); }
-    ov.addEventListener('pointermove', function(ev){
+    function inspectPoint(ev){
       var r = $('allocChartBox').querySelector('svg').getBoundingClientRect();
       var vx = (ev.clientX-r.left)*(W/r.width);
       var i = Math.max(0, Math.min(n-1, Math.round((vx-L)/(W-L-R)*n)-1)); /* U03: trục đã dịch 1 bước */
@@ -311,8 +322,19 @@ function drawAllocChart(sim){
       var lx = px + 14; if(lx + tt.offsetWidth > cr.width - 4) lx = Math.max(4,px - tt.offsetWidth - 14);
       tt.style.left = lx+'px';
       tt.style.top = Math.max(4, Math.min(ev.clientY - cr.top - 14, cr.height - tt.offsetHeight - 4))+'px';
+      if(ev.pointerType==='touch') positionTouchTip(tt,ev);
+    }
+    var hideTimer;
+    ov.addEventListener('pointerdown',function(ev){
+      clearTimeout(hideTimer);
+      if(ev.pointerType==='touch') inspectPoint(ev);
     });
-    ov.addEventListener('pointerleave', hide);
+    ov.addEventListener('pointermove',inspectPoint);
+    ov.addEventListener('pointercancel',hide);
+    ov.addEventListener('pointerleave',function(ev){
+      if(ev.pointerType==='touch') hideTimer=setTimeout(hide,2200);
+      else hide();
+    });
   })();
 }
 /* Một bảng năm: ô cuối tóm tắt việc cần làm, mở đúng năm để xem thứ tự từng tháng.

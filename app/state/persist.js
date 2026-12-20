@@ -327,3 +327,50 @@ function loadState(){
     state=migrateState(saved);if(isFinite(state.startMonth))NOW=state.startMonth;return true;
   }catch(e){if(typeof raw==='string')rescueRaw=raw;savingBlocked=true;saveFailed=true;updateSaveStatus();migrationMessages.push('Không đọc được bản lưu: '+e.message+'. Chưa ghi đè dữ liệu gốc. Dùng nút "Sao lưu BẢN GỐC (JSON)" để cứu dữ liệu.');return false;}
 }
+
+
+// Static hosting uses one independent storage key per named profile or draft.
+async function browserProfileRequest(method, path, body){
+  var prefix = 'lifehorizon.profiles.v1.';
+  var parts = path.split('?');
+  if(parts[0] === '/api/profiles'){
+    var profiles = [];
+    for(var i=0; i<localStorage.length; i++){
+      var key = localStorage.key(i);
+      if(!key || !key.startsWith(prefix+'file/')) continue;
+      var file = key.slice((prefix+'file/').length);
+      try{
+        var p = JSON.parse(localStorage.getItem(key));
+        profiles.push({file:file,ok:true,name:p.name,description:p.description,updatedAt:p.updatedAt,revision:p.revision});
+      }catch(e){ profiles.push({file:file,ok:false,error:'Dữ liệu không đọc được'}); }
+    }
+    return {dir:'Trình duyệt này',profiles:profiles};
+  }
+  var draft = parts[0].startsWith('/api/draft/');
+  var id = decodeURIComponent(parts[0].split('/').pop());
+  var storageKey = prefix + (draft?'draft/':'file/') + id;
+  if(method==='DELETE'){
+    localStorage.removeItem(storageKey);
+    if(!draft) localStorage.removeItem(prefix+'draft/'+id.replace(/\.json$/,''));
+    return {};
+  }
+  var raw = localStorage.getItem(storageKey);
+  if(method==='GET'){
+    if(!raw && !draft) throw new Error('Không tìm thấy hồ sơ');
+    return raw ? JSON.parse(raw) : null;
+  }
+  var query = new URLSearchParams(parts[1]);
+  var profile = JSON.parse(body);
+  if(!draft){
+    var previous = raw && JSON.parse(raw);
+    if((query.has('create') && previous) ||
+       (query.has('rev') && (!previous || previous.revision !== Number(query.get('rev'))))){
+      throw Object.assign(new Error('Hồ sơ đã thay đổi trong cửa sổ khác.'),{status:409});
+    }
+    if(previous) profile.revision = previous.revision + 1;
+    profile.updatedAt = new Date().toISOString();
+  }
+  try{ localStorage.setItem(storageKey,JSON.stringify(profile)); }
+  catch(e){ throw new Error('Trình duyệt hết chỗ hoặc chặn lưu. Hãy xuất JSON để sao lưu.'); }
+  return {savedAt:profile.updatedAt, revision:profile.revision};
+}

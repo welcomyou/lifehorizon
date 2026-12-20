@@ -303,3 +303,5 @@ body:has(#guide[open]) {overflow:hidden}
 @media(max-width:760px) {
   #t7 .svgbox {width:auto;margin-inline:-12px}
 }
+
+#t6 .finger-point {stroke:#075d56;stroke-width:3;filter:drop-shadow(0 0 3px #48b5a3)}
