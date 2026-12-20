@@ -320,3 +320,14 @@ body:has(#guide[open]) {overflow:hidden}
 @media(max-width:500px){
   .profile-row {grid-template-columns:1fr 1fr}
 }
+
+.modal.profile-switch {max-width:540px}
+.profile-switch .mbtns {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.profile-switch .mbtns button {min-height:44px;padding:8px 4px;line-height:1.35;text-wrap:balance}
+.profile-switch .mbtns .mcancel:first-child {background:#e9eef1;color:#334155}
+.profile-switch .mbtns .mcancel:nth-child(2) {background:#b92323;color:white}
+.profile-switch .mbtns .mok {background:#087468;color:white}
+@media(max-width:520px){
+  .modal.profile-switch {padding:16px 12px}
+  .profile-switch .mbtns button {font-size:12px}
+}

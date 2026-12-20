@@ -395,7 +395,6 @@
   #profileBar .hbtn.danger:hover{background:rgba(220,38,38,.5);}
   #profileBar .hbtn:disabled{opacity:.45; cursor:not-allowed;}
   /* Đợt 101 — nút меню Hồ sơ ẩn theo chế độ (bản web: ẩn Lưu, hiện Xuất/Nhập JSON) */
-  #profileActions [hidden]{display:none;}
   .plist .period input[disabled]{border:none; padding:6px 0; background:transparent; color:var(--muted); font-weight:600; cursor:default;}
   /* min-height giữ sẵn chỗ cho đúng một dòng trạng thái: có hay không có dòng "chưa lưu" thì
      header không đổi chiều cao, các phần khác không xê dịch (yêu cầu 04/10) */
@@ -559,7 +558,7 @@
   }
 </style>
 <link rel="stylesheet" href="new2-ui/fonts/faces.css?v=1">
-<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-47">
+<link rel="stylesheet" href="new2-ui/trail.css?v=20261220-48">
 </head>
 <body class="trail">
 
@@ -1008,8 +1007,9 @@
   <select id="helpPicker" aria-label="Mục hướng dẫn"></select>
   <div id="guideTabs" role="tablist" aria-label="Mục hướng dẫn"></div>
   <article id="guide-t1" hidden>
-    <p>Thanh đầu trang hiển thị tên và trạng thái hồ sơ. Chọn <b>Lưu</b> để đặt tên lần đầu hoặc cập nhật hồ sơ đang mở. Chọn <b>Hủy</b> để quay về lần lưu gần nhất.</p>
+    <p>Thanh đầu trang hiện tên hồ sơ và báo khi có thay đổi chưa lưu. Chọn <b>Lưu</b> để đặt tên lần đầu hoặc cập nhật hồ sơ đang mở. Chọn <b>Hủy</b> để quay về lần lưu gần nhất.</p>
     <p>Bấm <b>Hồ sơ</b> để <b>Tạo mới</b> từ mẫu hoặc <b>Nhập JSON</b>. Trên mỗi thẻ, chọn <b>Mở</b> để chuyển hồ sơ, <b>Lưu</b> để cập nhật hồ sơ đang mở, <b>Nhân bản</b> để sao chép bản đã lưu, hoặc <b>Đổi tên</b> để sửa tên và ghi chú. Nút ✕ ở góc phải yêu cầu xác nhận xóa. Bấm <b>Xong</b> để trở về kế hoạch.</p>
+    <p>Khi đổi hồ sơ, chọn <b>Không chuyển</b> để ở lại, <b>Chuyển không lưu</b> để bỏ phần vừa sửa hoặc <b>Chuyển có lưu</b> để lưu trước khi đổi. Nếu phiên chỉnh sửa bị gián đoạn, khi mở lại ứng dụng bạn có thể phục hồi bản nháp khớp với hồ sơ và lần lưu đó.</p>
     <p>Trên web, hồ sơ lưu trong trình duyệt này. Chọn <b>Xuất JSON</b> trên thẻ cần sao lưu trước khi chuyển máy hoặc xóa dữ liệu trang.</p>
     <p>Mỗi dòng nhập được có nút × ở cuối dòng để xóa. Ứng dụng luôn hỏi lại trước khi xóa. Trên điện thoại, chạm tên mục ở thanh phía trên để sang mục khác.</p>
     <h3>Bạn muốn lập kế hoạch đến năm bao nhiêu tuổi?</h3>
@@ -1222,7 +1222,7 @@
 <script src="core/series.js?v=20261219-32"></script>
 <script src="core/profiles.js"></script>
 <script src="state/defaults.js?v=20261220-40"></script>
-<script src="state/persist.js?v=20261220-45"></script>
+<script src="state/persist.js?v=20261220-48"></script>
 <script src="ui/common.js?v=20261220-46"></script>
 <script src="ui/setup.js?v=20261220-1"></script>
 <script src="ui/debt.js?v=20261220-1"></script>
@@ -1231,7 +1231,7 @@
 <script src="ui/strategy.js?v=20261220-1"></script>
 <script src="ui/results.js?v=20261220-45"></script>
 <script src="ui/compare.js?v=20261219-46"></script>
-<script src="ui/profiles.js?v=20261220-47"></script>
+<script src="ui/profiles.js?v=20261220-48"></script>
 <script src="new2-ui/trail.js?v=20261220-47"></script>
 <script src="ui/app.js?v=20261220-45"></script>
 <script>

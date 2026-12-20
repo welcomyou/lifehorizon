@@ -155,9 +155,9 @@ test('Dialog thường giữ nguyên hành vi cũ: con trỏ ở nút OK, Enter 
 /* Đợt 105 — hộp thoại 3 lựa chọn khi chuyển hồ sơ còn thay đổi chưa lưu */
 test('appDialog 3 nút: nút giữa trả về "mid", "Không chuyển" xanh là mặc định, Enter ở đâu cũng ở lại trừ khi đứng trên nút OK',async()=>{
   const c=dialogCtx();let result=null;
-  c.appDialog({title:'Có thay đổi chưa lưu',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Không lưu và Chuyển',okText:'Lưu và Chuyển'}).then(v=>{result=v;});
+  c.appDialog({title:'Có thay đổi chưa lưu',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Chuyển không lưu',okText:'Chuyển có lưu'}).then(v=>{result=v;});
   const [stay,mid,ok]=c.d.btns.children;
-  assert.equal(c.d.btns.children.length,3,'ba nút: Không chuyển / Không lưu và Chuyển / Lưu và Chuyển');
+  assert.equal(c.d.btns.children.length,3,'ba nút: Không chuyển / Chuyển không lưu / Chuyển có lưu');
   assert.equal(stay.className,'mcancel mprimary','"Không chuyển" mang màu xanh chính');
   assert.equal(mid.className,'mcancel');
   assert.equal(ok.className,'mok');
@@ -166,27 +166,27 @@ test('appDialog 3 nút: nút giữa trả về "mid", "Không chuyển" xanh là
   assert.equal(result,false,'Enter khi đang ở "Không chuyển" → ở lại');
   assert.equal(c.d.doc.handler,null,'đóng dialog gỡ listener keydown');
   let result2=null;
-  c.appDialog({title:'x',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Không lưu và Chuyển',okText:'Lưu và Chuyển'}).then(v=>{result2=v;});
+  c.appDialog({title:'x',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Chuyển không lưu',okText:'Chuyển có lưu'}).then(v=>{result2=v;});
   assert.equal(c.d.btns.children.length,3,'mở dialog mới phải xóa hàng nút của dialog trước');
   c.d.btns.children[1].onclick();await tick();
   assert.equal(result2,'mid','nút giữa = chuyển luôn không lưu');
   let result3=null;
-  c.appDialog({title:'x',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Không lưu và Chuyển',okText:'Lưu và Chuyển'}).then(v=>{result3=v;});
+  c.appDialog({title:'x',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Chuyển không lưu',okText:'Chuyển có lưu'}).then(v=>{result3=v;});
   c.d.btns.children[2].focus();c.d.doc.press('Enter');await tick();
-  assert.equal(result3,true,'Enter ngay trên "Lưu và Chuyển" → lưu và chuyển');
+  assert.equal(result3,true,'Enter ngay trên "Chuyển có lưu" → lưu và chuyển');
   let result4=null;
-  c.appDialog({title:'x',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Không lưu và Chuyển',okText:'Lưu và Chuyển'}).then(v=>{result4=v;});
+  c.appDialog({title:'x',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Chuyển không lưu',okText:'Chuyển có lưu'}).then(v=>{result4=v;});
   c.d.btns.children[0].onclick();await tick();
   assert.equal(result4,false,'bấm "Không chuyển" → ở lại');
   /* Không thể lưu (okText:null) — chỉ còn hai nút, nút giữa là "chuyển luôn" */
   let result5=null;
   c.appDialog({title:'x',html:'x',cancelText:'Không chuyển',cancelPrimary:true,midText:'Chưa có hồ sơ để lưu — chuyển luôn',okText:null}).then(v=>{result5=v;});
-  assert.equal(c.d.btns.children.length,2,'không thể lưu thì ẩn nút "Lưu và Chuyển"');
+  assert.equal(c.d.btns.children.length,2,'không thể lưu thì ẩn nút "Chuyển có lưu"');
   c.d.btns.children[1].onclick();await tick();
   assert.equal(result5,'mid');
 });
 
-test('prGuardDirty: MỘT hộp thoại ba lựa chọn thay hai hộp — Không chuyển / Không lưu và Chuyển / Lưu và Chuyển',async()=>{
+test('prGuardDirty: MỘT hộp thoại ba lựa chọn thay hai hộp — Không chuyển / Chuyển không lưu / Chuyển có lưu',async()=>{
   const c=dialogCtx(),opened=stubDialog(c);
   vm.runInContext(fs.readFileSync(path.join(root,'ui/profiles.js'),'utf8'),c,{filename:'ui/profiles.js'});
   c.prDirty=()=>true;c.prOpen=null;c.prService={browser:true};
@@ -197,20 +197,20 @@ test('prGuardDirty: MỘT hộp thoại ba lựa chọn thay hai hộp — Khôn
   assert.equal(opened.length,1,'chỉ mở MỘT hộp thoại (trước đây 2)');
   const opt=opened[0];
   assert.equal(opt.cancelText,'Không chuyển');
-  assert.equal(opt.cancelPrimary,true);
-  assert.equal(opt.midText,'Không lưu và Chuyển');
-  assert.equal(opt.okText,'Lưu và Chuyển');
+  assert.equal(opt.cls,'profile-switch');
+  assert.equal(opt.midText,'Chuyển không lưu');
+  assert.equal(opt.okText,'Chuyển có lưu');
   opt.__answer('mid');await tick();
-  assert.equal(switched,1,'Không lưu và Chuyển → chuyển luôn');
+  assert.equal(switched,1,'Chuyển không lưu → chuyển luôn');
   assert.equal(saved,0,'không gọi lưu');
   c.prGuardDirty(then);
   opened[1].__answer(true);await tick();
-  assert.equal(saved,1,'Lưu và Chuyển → lưu trước');
+  assert.equal(saved,1,'Chuyển có lưu → lưu trước');
   assert.equal(switched,2,'lưu thành công mới chuyển');
   c.prGuardDirty(then);
   opened[2].__answer(false);await tick();
   assert.equal(switched,2,'Không chuyển → ở lại');
-  /* Không thể lưu (không có dịch vụ hồ sơ và chưa mở hồ sơ): ẩn "Lưu và Chuyển" */
+  /* Không thể lưu (không có dịch vụ hồ sơ và chưa mở hồ sơ): ẩn "Chuyển có lưu" */
   c.prService=null;
   c.prGuardDirty(then);
   assert.equal(opened[3].okText,null);
@@ -276,7 +276,15 @@ test('profileBarInit: dịch vụ thật (danh sách JSON) → bật chế độ
   assert.equal(c.prService&&c.prService.dir,'D:/ho-so');
   assert.equal(c.prList.length,1);
   assert.equal(el('prSave').hidden,false);assert.equal(el('prSave').disabled,false);
-  assert.equal(el('prImportBtn').hidden,true);
+  assert.equal(el('prDiscard').disabled,true);
+  assert.equal(typeof el('prManage').onclick,'function');
+  c.prOpen={file:'a.json',name:'Hồ sơ A'};
+  c.stateSignature='a'; c.prSavedSignature='a'; c.prRenderBar();
+  assert.equal(el('prSave').disabled,true);
+  c.stateSignature='b'; c.prRenderBar();
+  assert.equal(el('prSave').disabled,false);
+  assert.equal(el('prDiscard').disabled,false);
+  assert.match(el('profileStatus').innerHTML,/Có thay đổi chưa lưu/);
   assert.equal(el('profileSelect').disabled,false);
   assert.match(el('profileSelect').innerHTML,/Hồ sơ A/);
 });

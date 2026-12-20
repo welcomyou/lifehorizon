@@ -20,6 +20,7 @@ var SAVE_KEY = 'lifesim_vn_state_v1';
    ghép state-với-hồ sơ theo cặp nguyên tử thì không bao giờ trộn nhầm (sự cố 04/10/2026: state
    hồ sơ "Nguyễn Hồng Quân" bị Lưu đè vào file hồ sơ "Đầy đủ"). */
 var savedOpenId=null;
+var interruptedEdit=null;
 function saveState(){
   if(savingBlocked)return;
   try{
@@ -28,7 +29,13 @@ function saveState(){
     /* prOpen chưa được gán (boot, trước profileBarInit) → giữ nguyên openId đọc từ bản lưu:
        xóa trắng sẽ mất bằng chứng ghép nếu người dùng tắt tab ngay sau khi mở */
     if(!oid&&typeof savedOpenId!=='undefined'&&savedOpenId)oid=String(savedOpenId);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({v:1, openId:oid, state:state}));
+    // Keep the recovery marker together with the exact working state, including during boot.
+    var edit = interruptedEdit;
+    if(typeof prOpen !== 'undefined' && prOpen && typeof prDirty === 'function'){
+      edit = !prBaselinePending && prDirty() ?
+        {id:oid, revision:prOpen.revision, at:new Date().toISOString()} : null;
+    }
+    localStorage.setItem(SAVE_KEY, JSON.stringify({v:1, openId:oid, edit:edit, state:state}));
     if(saveFailed){saveFailed=false;updateSaveStatus();}
   }catch(e){
     if(!saveFailed){saveFailed=true;updateSaveStatus();}
@@ -273,6 +280,7 @@ function loadState(){
        boot ghép theo meta như trước; lần saveState đầu sẽ nâng lên dạng gói. */
     if(saved.v===1&&saved.state&&typeof saved.state==='object'&&!Array.isArray(saved.state)){
       savedOpenId=(typeof saved.openId==='string'&&saved.openId)?saved.openId:null;
+      interruptedEdit=saved.edit || null;
       saved=saved.state;
     }else savedOpenId=null;
     if(saved.schemaVersion===undefined||saved.schemaVersion<7){

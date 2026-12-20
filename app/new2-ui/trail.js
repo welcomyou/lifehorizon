@@ -6,23 +6,6 @@ function uiChartWidth(box, fallback) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const actions = $('profileActions');
-  const trigger = actions.querySelector('summary');
-  document.addEventListener('click', event => {
-    if (!actions.contains(event.target)) actions.open = false;
-  });
-  actions.addEventListener('click', event => {
-    if (event.target.closest('button')) actions.open = false;
-  });
-  actions.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && actions.open) {
-      actions.open = false;
-      trigger.focus();
-    }
-  });
-  actions.addEventListener('focusout', event => {
-    if (event.relatedTarget && !actions.contains(event.relatedTarget)) actions.open = false;
-  });
   const steps = [...document.querySelectorAll('nav [data-tab]')];
   const picker = $('navTabsSelect');
   $('stepPicker').append(picker);

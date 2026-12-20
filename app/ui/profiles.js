@@ -22,10 +22,9 @@ var prSavedSignature = '';   /* signature state tại lần mở/lưu file gần
 var prBaselinePending = false; /* chốt baseline ngay sau lần refresh đầu tiên sau khi mở */
 var prRiskRun = null;        /* kết quả kiểm tra rủi ro gần nhất của cấu hình hiện tại (kèm sig) */
 var prPendingCfYear = null;  /* khóa cfYear cũ nay là năm đang mở ở bảng năm Tab 7 */
-var prDraftTimer = null, prDraftBanner = null, prLastSaveError = '', prOfflineImported = '';
+var prDraftTimer = null, prLastSaveError = '', prOfflineImported = '';
 /* Dòng "✓ Đã lưu" chỉ hiện vài giây sau khi bấm Lưu rồi tự ẩn — không thường trực (yêu cầu 04/10:
    thanh trạng thái chỉ cần báo "có thay đổi chưa lưu"; trạng thái khớp file để trống cho sạch). */
-var prSavedFlashUntil = 0, prSavedFlashTimer = null;
 
 /* ===== Gọi API của app/server.js — fetch tương đối; lỗi trả Error (status, conflict) ===== */
 function prApi(method, path, body){
@@ -112,7 +111,6 @@ function prApplyState(p, baseline){
   if(p.viewState && p.viewState.tab) prActivateTab(p.viewState.tab);
   prBaselinePending = baseline !== false;
   if(baseline === false) prSavedSignature = '';
-  prSavedFlashUntil = 0;   /* mở/đổi hồ sơ: không mang theo dòng "đã lưu" của hồ sơ trước */
   writeInputs();
   seedMoneyGood(document);
   refresh();
@@ -138,15 +136,7 @@ function profileAfterRefresh(){
     clearTimeout(prDraftTimer);
     prDraftTimer = setTimeout(prSaveDraft, 1200);
   }
-  /* Nháp cũ còn treo (khác dữ liệu) trong khi dữ liệu đã khớp file → là rác của phiên cũ: gỡ luôn */
-  if(prOpen && prService && !prDirty() && prDraftBanner){
-    prDeleteDraftQuiet();
-    prRenderBar();
-  }
 }
-/* Hook từ results.js sau khi kiểm tra rủi ro xong — seed ghi lại chỉ để nhận diện/tái hiện lượt cũ.
-   sig = băm ngắn của signature cấu hình lúc chạy: cấu hình đổi thì kết quả cũ bị coi là hết hiệu lực,
-   không lưu kèm hồ sơ nữa (so khớp bằng cùng hàm băm, không nhúng cả state vào file). */
 function prSigHash(s){
   var h = 5381;
   for(var i = 0; i < s.length; i++){ h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
@@ -168,27 +158,26 @@ function prSaveDraft(){
     .catch(function(){ /* bản nháp là tiện ích — lỗi im lặng, file chính vẫn là nơi lưu thật */ });
 }
 function prDeleteDraftQuiet(){
+  clearTimeout(prDraftTimer);
   if(prOpen && prService) prApi('DELETE','/api/draft/'+encodeURIComponent(prOpen.id)).catch(function(){});
-  prDraftBanner = null;
 }
-function prCheckDraft(){
-  if(!prOpen || !prService){ prDraftBanner = null; prRenderBar(); return; }
-  prApi('GET','/api/draft/'+encodeURIComponent(prOpen.id)).then(function(d){
-    /* Chỉ báo nháp khi dữ liệu đang chạy KHỚP file (nghĩa là bản nháp giữ việc chưa lưu mà
-       localStorage đã mất). Đang dirty thì localStorage luôn mới bằng hoặc mới hơn nháp (nháp được
-       ghi sau localStorage 1,2s) — đưa nháp ra chỉ khiến người dùng lùi dữ liệu. */
-    var cleanNow = !prDirty();
-    var newer = d && d.state && d.savedAt &&
-      (!prOpen.savedAt || Date.parse(d.savedAt) > Date.parse(prOpen.savedAt) - 500);
-    var differs = d && d.state && stateSig(d.state) !== stateSig(state);   /* đợt 89 — so theo stateSig: nháp chỉ khác lựa chọn xem (activePerson) không đáng báo "phục hồi nháp" */
-    prDraftBanner = (cleanNow && newer && differs) ? { savedAt:d.savedAt, state:d.state, viewState:d.viewState||null } : null;
-    prRenderBar();
-  }).catch(function(){ prDraftBanner = null; });
-}
-function prRestoreDraft(){
-  var b = prDraftBanner; if(!b || !b.state) return;
-  prDraftBanner = null;
-  prApplyState({ state:b.state, viewState:b.viewState }, false);
+
+// Only the working copy loaded on startup can be an interrupted edit.
+function prOfferRecovery(profile){
+  var edit = interruptedEdit;
+  interruptedEdit = null;
+  if(!edit || !prDirty() || savedOpenId !== profile.id || edit.id !== profile.id ||
+     edit.revision !== prOpen.revision || !Number.isFinite(Date.parse(edit.at))) return;
+  var current = prOpen;
+  appDialog({title:'Phục hồi bản nháp?',
+    html:'<b>'+esc(profile.name)+'</b> có thay đổi chưa lưu lúc '+prTime(edit.at)+'. Bạn muốn tiếp tục chỉnh sửa hay quay về bản đã lưu?',
+    okText:'Dùng bản đã lưu',cancelText:'Phục hồi bản nháp',danger:true})
+  .then(function(discard){
+    if(prOpen !== current || !discard) return;
+    prDeleteDraftQuiet();
+    prApplyState(profile);
+    prRenderRiskOut();
+  });
 }
 
 /* ===== Danh sách + thanh trạng thái ===== */
@@ -221,25 +210,12 @@ function prRenderBar(){
   if(discard) discard.disabled = !dirty;
   var html = !prService ? 'Tự lưu trong trình duyệt' :
     !prOpen ? 'Chưa lưu thành hồ sơ' :
-    dirty ? '<b class="ps-dirty">● Có thay đổi chưa lưu</b>' : '<b class="ps-saved">✓ Đã lưu</b>';
+    dirty ? '<b class="ps-dirty">● Có thay đổi chưa lưu</b>' : '';
   if(prLastSaveError) html = '<span class="ps-err">'+esc(prLastSaveError)+'</span>';
   var manager = $('profileManager');
   if(manager && manager.classList && manager.classList.contains('show')) prRenderManage();
-  if(prDraftBanner){
-    html += '<div>🕒 Có bản nháp tự lưu lúc '+prTime(prDraftBanner.savedAt)+' mới hơn file — '+
-      '<button type="button" class="hbtn primary" id="prDraftRestore">Phục hồi bản nháp</button> '+
-      '<button type="button" class="hbtn" id="prDraftDrop">Gỡ bản nháp</button></div>';
-  }
   st.innerHTML = html;
-  var dc = $('prDiscard'); if(dc) dc.onclick = function(){ prDiscardChanges(); };
-  var rd = $('prDraftRestore'); if(rd) rd.onclick = function(){ prRestoreDraft(); };
-  /* Đợt 101 — gỡ bản nháp là vứt phần việc dở chỉ còn trong nháp → hỏi lại trước khi gỡ */
-  var dd = $('prDraftDrop'); if(dd) dd.onclick = function(){
-    var banner = prDraftBanner; if(!banner) return;
-    appDialog({title:'Gỡ bản nháp?', html:'Bản nháp tự lưu lúc <b>'+prTime(banner.savedAt)+'</b> sẽ bị xóa. Dữ liệu đang hiển thị không đổi.',
-      okText:'Gỡ bản nháp', cancelText:'Giữ lại', danger:true})
-    .then(function(ok){ if(ok){ prDeleteDraftQuiet(); prRenderBar(); } });
-  };
+  var dc = $('prDiscard'); if(dc) dc.onclick = prDiscardChanges;
 }
 /* Hủy thay đổi chưa lưu: nạp lại file hồ sơ (đường chính thức ngoài prOpenByFile — không qua
    prGuardDirty vì mục đích CHÍNH LÀ bỏ thay đổi). Xóa luôn bản nháp để banner "phục hồi nháp"
@@ -252,7 +228,6 @@ function prDiscardChanges(){
   .then(function(ok){
     if(!ok) return;
     prApi('GET','/api/profiles/file/'+encodeURIComponent(prOpen.file)).then(function(p){
-      prDraftBanner = null;
       prDeleteDraftQuiet();
       prRiskRun = p.lastRiskRun || null;
       prApplyState(p);
@@ -274,6 +249,7 @@ function prOpenByFile(file){
         appDialog({title:'File hồ sơ có lỗi', html:errs.map(esc).join('<br>'), okText:'Đã hiểu'});
         return;
       }
+      if(prOpen && prDirty()) prDeleteDraftQuiet();
       prOpen = { file:file, id:p.id, name:p.name, description:p.description||'', revision:p.revision||1,
         createdAt:p.createdAt||new Date().toISOString(), savedAt:p.updatedAt||null };
       setOpenProfileMeta({ file:file, id:prOpen.id, name:prOpen.name, revision:prOpen.revision, savedAt:prOpen.savedAt });
@@ -283,7 +259,7 @@ function prOpenByFile(file){
       prApplyState(p);
       prRenderRiskOut();
       prRefreshList();
-      prCheckDraft();
+
     }).catch(function(e){
       appDialog({title:'Không mở được hồ sơ', html:esc(e.message), okText:'Đã hiểu'});
     });
@@ -306,15 +282,10 @@ function prMarkSaved(revision, savedAt){
   prOpen.revision = revision;
   prOpen.savedAt = savedAt || prOpen.savedAt;
   setOpenProfileMeta({ file:prOpen.file, id:prOpen.id, name:prOpen.name, revision:revision, savedAt:prOpen.savedAt });
-  if(prService && prService.browser){ savedOpenId = prOpen.id; saveState(); }
   prSavedSignature = stateSignature;
+  savedOpenId = prOpen.id;
+  saveState();
   prLastSaveError = '';
-  prSavedFlashUntil = Date.now()+5000;
-  clearTimeout(prSavedFlashTimer);
-  prSavedFlashTimer = setTimeout(function(){
-    prSavedFlashUntil = 0;
-    if(prOpen && !prDirty()) prRenderBar();
-  }, 5200);
   prDeleteDraftQuiet();
   prRefreshList();
 }
@@ -410,6 +381,7 @@ function prNew(){
       var payload = buildProfile(null, name, desc, fresh, null, null, 1);
       prPutCreate(payload)
       .then(function(res){
+        if(prOpen && prDirty()) prDeleteDraftQuiet();
         prOpen = { file:payload.id+'.json', id:payload.id, name:name, description:desc,
           revision:1, createdAt:payload.createdAt, savedAt:res.savedAt };
         setOpenProfileMeta({ file:prOpen.file, id:prOpen.id, name:name, revision:1, savedAt:res.savedAt });
@@ -424,23 +396,19 @@ function prNew(){
   });
 }
 
-/* ===== Chuyển hồ sơ khi còn thay đổi chưa lưu — đợt 105: MỘT hộp thoại ba lựa chọn
-   (trước đây hỏi 2 lần: "Lưu và chuyển/Chưa" rồi "Bỏ thay đổi, chuyển luôn/Ở lại" — người dùng
-   yêu cầu gộp: "Không chuyển" (xanh, an toàn) / "Không lưu và Chuyển" / "Lưu và Chuyển").
-   Không thể lưu (chưa mở hồ sơ và không ở chế độ trình duyệt) thì ẩn nút "Lưu và Chuyển". ===== */
+/* Xóa nháp cũ sau khi đã mở hoặc tạo thành công hồ sơ đích. */
 function prGuardDirty(then){
   if(!prDirty()){ then(); return; }
   var name = prOpen ? prOpen.name : 'dữ liệu trong trình duyệt';
-  var canSave = !!prOpen || !!(prService && prService.browser);
+  var canSave = !!prService;
   appDialog({title:'Có thay đổi chưa lưu',
     html:'Thay đổi đang có chưa lưu vào <b>'+esc(name)+'</b>. Chuyển luôn hay lưu trước khi chuyển?',
-    cancelText:'Không chuyển', cancelPrimary:true,
-    midText: canSave ? 'Không lưu và Chuyển' : 'Chưa có hồ sơ để lưu — chuyển luôn',
-    okText: canSave ? 'Lưu và Chuyển' : null})
+    cancelText:'Không chuyển', cls:'profile-switch',
+    midText: canSave ? 'Chuyển không lưu' : 'Chưa có hồ sơ để lưu — chuyển luôn',
+    okText: canSave ? 'Chuyển có lưu' : null})
   .then(function(what){
     if(what === true){ prDoSave().then(function(ok){ if(ok) then(); }); return; }
     if(what === 'mid'){ then(); return; }
-    /* false = "Không chuyển" — ở lại trang hiện tại, không đổi gì */
   });
 }
 
@@ -451,6 +419,7 @@ function prManage(){
   var manager = $('profileManager');
   prRenderManage();
   manager.classList.add('show');
+  $('profileList').scrollTop = 0;
   $('profileDone').focus();
   prRefreshList();
 }
@@ -467,14 +436,14 @@ function prProfileCard(entry){
   var note = entry.description ? '<p>'+esc(entry.description)+'</p>' : '';
   var primary = active ? action('msave','Lưu',!prDirty()) : action('mopen','Mở');
   return '<article class="profile-card'+(active?' current':'')+'">'+
-    '<div>'+heading+status+'</div><small>'+(active ? (prDirty()?'Có thay đổi chưa lưu · ':'Đã lưu · ') : '')+prTime(entry.updatedAt)+'</small>'+note+
+    '<div>'+heading+status+'</div><small>'+(active && prDirty() ? 'Có thay đổi chưa lưu · ' : '')+prTime(entry.updatedAt)+'</small>'+note+
     '<div class="profile-row">'+primary+action('mexp','Xuất JSON')+action('mren','Đổi tên')+action('mclone','Nhân bản')+'</div></article>';
 }
 function prRenderManage(){
   var list = $('profileList');
   var content = '<div class="profile-tools">';
   if(prService) content += '<button type="button" class="btn" id="prMgNew">＋ Tạo mới</button>';
-  content += '<button type="button" class="btn ghost" id="prMgImport">Nhập JSON</button></div>';
+  content += '<button type="button" class="btn" id="prMgImport">Nhập JSON</button></div>';
   if(prService){
     var current = prOpen && prOpen.file;
     var entries = prList.slice().sort(function(a,b){
@@ -543,7 +512,7 @@ function prDeleteByFile(file, then){
     prApi('DELETE','/api/profiles/file/'+encodeURIComponent(file))
     .then(function(){
       if(isOpen){
-        prOpen = null; savedOpenId = null; setOpenProfileMeta(null); prDraftBanner = null; prRiskRun = null;
+        prOpen = null; savedOpenId = null; setOpenProfileMeta(null); prRiskRun = null;
         prRenderRiskOut(); prRenderBar();
       }
       prRefreshList();
@@ -647,7 +616,7 @@ function prManageExport(file){
 /* ===== Khởi động: gắn nút, dò dịch vụ, khôi phục "hồ sơ đang mở" và bản nháp ===== */
 function profileBarInit(){
   var sel = $('profileSelect');
-  if(sel) sel.onchange = function(){ if(sel.value) prOpenByFile(sel.value); };
+  if(sel) sel.onchange = function(){ var file=sel.value; prRenderBar(); if(file) prOpenByFile(file); };
   var bSave = $('prSave'); if(bSave) bSave.onclick = function(){ prDoSave(); };
   var manager = $('profileManager');
   var manage = $('prManage');
@@ -657,7 +626,11 @@ function profileBarInit(){
     manage.focus();
   }
   if($('profileDone')) $('profileDone').onclick = closeManager;
-  if(manager) manager.onclick = function(ev){ if(ev.target === manager) closeManager(); };
+  if(manager){
+    var backdrop = false;
+    manager.onpointerdown = function(ev){ backdrop = ev.target === manager; };
+    manager.onclick = function(ev){ if(backdrop && ev.target === manager) closeManager(); };
+  }
   window.addEventListener('keydown',function(ev){
     if(ev.key==='Escape' && !ev.defaultPrevented && manager.classList.contains('show')) closeManager();
   });
@@ -704,7 +677,7 @@ function profileBarInit(){
         prBaselinePending = false;
         prRenderBar();
         prRenderRiskOut();
-        prCheckDraft();
+        prOfferRecovery(p);
       }).catch(function(){ prRenderBar(); });
     }
     prRenderBar();
