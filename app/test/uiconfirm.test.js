@@ -293,3 +293,13 @@ test('Mọi nút .del trong ui/*.js đều được gắn qua bindDel (không c�
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   assert.doesNotMatch(html,/id="(?:backStep|nextStep)">[←→]/,'mũi tên ← → là ký tự font (lệch trên điện thoại) — vẽ tam giác bằng CSS');
 });
+
+test('Tên và ghi chú được gán trực tiếp, giữ nguyên ký tự đặc biệt',()=>{
+  const c=dialogCtx(), body=c.d.els.amBody, name={}, note={};
+  body.querySelector=id=>({'#prRenName':name,'#prRenDesc':note})[id];
+  const html='<input id="prRenName"><textarea id="prRenDesc"></textarea>';
+  c.appDialog({html,fieldValues:{prRenName:'"An" & Bình',prRenDesc:'<A> & B'}});
+  assert.equal(body.innerHTML,html);
+  assert.equal(name.value,'"An" & Bình');
+  assert.equal(note.value,'<A> & B');
+});

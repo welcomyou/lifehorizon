@@ -341,8 +341,8 @@ function prDialogSaveAs(){
       resolve(false); return;
     }
     var defName = (prOpen && ('Bản sao · '+prOpen.name).slice(0,60)) || (state.mainName && String(state.mainName).trim()) || 'Hồ sơ của tôi';
-    appDialog({title:prOpen ? 'Lưu bản sao' : 'Lưu hồ sơ', html:
-      '<label for="prAsName">Tên hồ sơ</label><input id="prAsName" maxlength="60" value="'+esc(defName)+'">'+
+    appDialog({fieldValues:{prAsName:defName}, title:prOpen ? 'Lưu bản sao' : 'Lưu hồ sơ', html:
+      '<label for="prAsName">Tên hồ sơ</label><input id="prAsName" maxlength="60">'+
       '<label for="prAsDesc" style="margin-top:8px">Ghi chú (tùy chọn)</label><textarea id="prAsDesc" rows="2"></textarea>'+
       (prService.browser ? '<div class="hint">Lưu trên trình duyệt này. Xuất JSON để sao lưu hoặc chuyển máy.</div>' : '<div class="hint">Hồ sơ được ghi thành một file JSON trong thư mục hồ sơ.</div>'),
       okText:'Lưu hồ sơ', cancelText:'Huỷ'})
@@ -477,8 +477,8 @@ function prRenderManage(){
 function prManageReload(){ return prRefreshList(); }
 function prManageRename(file){
   prApi('GET','/api/profiles/file/'+encodeURIComponent(file)).then(function(p){
-    appDialog({title:'Đổi tên & ghi chú hồ sơ', html:'<label for="prRenName">Tên hiển thị</label><input id="prRenName" maxlength="60" value="'+esc(p.name||'')+'">'+
-      '<label for="prRenDesc" style="margin-top:8px">Ghi chú (tùy chọn)</label><textarea id="prRenDesc" rows="2">'+esc(p.description||'')+'</textarea>'+
+    appDialog({fieldValues:{prRenName:p.name||'',prRenDesc:p.description||''}, title:'Đổi tên & ghi chú hồ sơ', html:'<label for="prRenName">Tên hiển thị</label><input id="prRenName" maxlength="60">'+
+      '<label for="prRenDesc" style="margin-top:8px">Ghi chú (tùy chọn)</label><textarea id="prRenDesc" rows="2"></textarea>'+
       '<div class="hint">Tên và ghi chú chỉ để hiển thị — file và mã hồ sơ giữ nguyên nên liên kết không mất.</div>', okText:'Lưu thay đổi', cancelText:'Huỷ'})
     .then(function(ok){
       if(!ok) return;

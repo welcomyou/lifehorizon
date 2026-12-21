@@ -11,14 +11,14 @@
      XSS qua hồ sơ JSON. script-inline KHÔNG được phép quay lại index.html.
    - style-src có 'unsafe-inline': app ghép thuộc tính style="…" khắp nơi; CSS không đọc được dữ liệu hồ sơ.
    - connect-src/worker-src 'self': tải tài nguyên tĩnh của service worker và worker rủi ro cùng nguồn.
-   - object-src 'none', base-uri/form-action 'none', frame-ancestors 'none': không nhúng plugin, không
+   - object-src 'none', base-uri 'self', form-action 'none', frame-ancestors 'none': không nhúng plugin, không
      đổi gốc/đích form, không bị trang khác nhúng iframe (chống clickjacking vào nút Lưu/Xóa).
    Lưu ý khi mở rộng: nếu sau này tải font/ảnh/CDN ngoài nguồn, phải khai báo ở đây — KHÔNG dùng '*'. */
 const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'", "script-src 'self'",
+  "default-src 'self'", "script-src 'self'", "script-src-attr 'none'", "frame-src 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:", "font-src 'self'", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'",
-  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"
+  "object-src 'none'", "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'"
 ].join('; ');
 
 /* Chống nhúng iframe cho trình duyệt cũ không hiểu frame-ancestors. */

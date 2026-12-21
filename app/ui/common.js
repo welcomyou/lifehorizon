@@ -186,6 +186,11 @@ function appDialog(opt){
     if(box && opt.cls) box.classList.add(opt.cls);    // đợt 80 — class riêng cho popup (vd .lsum: cao giới hạn có cuộn)
     tt.textContent = opt.title || 'Thông báo';
     bb.innerHTML = opt.html || '';
+    // Keep user-provided field values out of the HTML parser.
+    Object.keys(opt.fieldValues || {}).forEach(function(id){
+      var field = bb.querySelector('#' + id);
+      if(field) field.value = opt.fieldValues[id];
+    });
     btns.innerHTML = '';
     function done(v){ mask.classList.remove('show'); if(box){ box.classList.remove('wide'); box.classList.remove('danger'); if(opt.cls) box.classList.remove(opt.cls); } document.removeEventListener('keydown', onKey, true); resolve(v); }
     function mk(txt, cls, val){
