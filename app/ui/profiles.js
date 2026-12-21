@@ -1,21 +1,11 @@
 'use strict';
-/* [ui/profiles.js] Quản lý hồ sơ (profile) — mỗi hồ sơ là MỘT file JSON trong thư mục profiles
-   (dịch vụ local app/server.js). Thanh hồ sơ phía trên 7 tab gọn: chọn hồ sơ / Lưu / Lưu thành bản
-   mới / Quản lý + trạng thái "đã lưu / có thay đổi chưa lưu / không lưu được". Dialog Quản lý (đợt 30
-   — rộng co theo màn hình) chỉ còn ＋ Hồ sơ mới + Nhập JSON phía trên; mọi thao tác theo hồ sơ nằm
-   TRÊN TỪNG HÀNG: Mở · Xuất (tải JSON của đúng hồ sơ đó) · Đổi tên · Nhân bản · Xóa → _trash;
-   hồ sơ đang mở tô sáng kèm chip; offline (không dịch vụ — LUÔN vậy trên bản web Cloudflare Pages)
-   vẫn mở được Quản lý để Nhập JSON / Xuất bản đang hiển thị (Lưu/Lưu thành bản mới bị khóa).
-   Bản nháp tự lưu vào profiles/_draft/<id>.json (trì hoãn 1,2s sau mỗi lần refresh) — khi mở lại
-   hồ sơ có bản nháp mới hơn file thì báo phục hồi.
-   Xung đột ghi: PUT kèm ?rev=<revision>; server trả 409 khi file đã bị sửa từ ngoài → hỏi ghi đè.
-   Nạp giữa ui/results.js và ui/app.js; app.js gọi profileBarInit() cuối boot.
+/* Hồ sơ và nháp chỉ dùng kho trình duyệt. Nạp giữa ui/results.js và ui/app.js; app.js gọi profileBarInit() cuối boot.
    ĐỌC: state, NOW, createSampleState, stateSignature (app.js đặt sau mỗi refresh — đã loại trường
    thuần-xem qua stateSig, ui/common.js), lastRiskSignature (results.js). GHI: state (qua
    migrateState khi mở/nhập), localStorage CHỈ qua persist.js
    (getOpenProfileMeta/setOpenProfileMeta/resetRescueFlags). Không đụng localStorage trực tiếp. */
 
-var prService = null;        /* {dir} khi dịch vụ hồ sơ trả lời được; null = offline (file:// hoặc server tĩnh) */
+var prService = null;        /* null khi kho chưa sẵn sàng */
 var prList = [];             /* danh sách entry từ GET /api/profiles */
 var prOpen = null;           /* hồ sơ đang mở: {file,id,name,description,revision,createdAt,savedAt} */
 var prSavedSignature = '';   /* signature state tại lần mở/lưu file gần nhất (so với stateSignature) */
@@ -26,32 +16,11 @@ var prDraftTimer = null, prLastSaveError = '', prOfflineImported = '';
 /* Dòng "✓ Đã lưu" chỉ hiện vài giây sau khi bấm Lưu rồi tự ẩn — không thường trực (yêu cầu 04/10:
    thanh trạng thái chỉ cần báo "có thay đổi chưa lưu"; trạng thái khớp file để trống cho sạch). */
 
-/* ===== Gọi API của app/server.js — fetch tương đối; lỗi trả Error (status, conflict) ===== */
-function prApi(method, path, body){
-  if(prService && prService.browser) return browserProfileRequest(method,path,body);
-  if(typeof fetch !== 'function') return Promise.reject(new Error('Trình duyệt không có fetch'));
-  var headers = {'Accept':'application/json'};   /* đợt 101 — nói trước app chỉ nhận JSON */
-  if(body !== undefined) headers['Content-Type'] = 'application/json';
-  return fetch(path, {
-    method: method,
-    headers: headers,
-    body: body !== undefined ? String(body) : undefined
-  }).then(function(r){
-    return r.text().then(function(t){
-      var o = null; try{ o = t ? JSON.parse(t) : null; }catch(e){}
-      if(!r.ok){
-        var err = new Error((o && o.error) || ('Lỗi ' + r.status + ' từ dịch vụ hồ sơ'));
-        err.status = r.status; err.conflict = o && o.conflict; throw err;
-      }
-      /* Đợt 101 — 200 nhưng thân KHÔNG phải JSON = không phải dịch vụ hồ sơ. Bản web trên Cloudflare Pages
-         trả index.html (200) cho mọi đường dẫn lạ, kể cả /api/*: trả về {} (như trước) khiến app tưởng
-         "có dịch vụ, thư mục trống" → bấm Lưu bị "Lỗi 405". Ném lỗi để nơi gọi rơi về chế độ offline. */
-      if(!o || typeof o !== 'object'){
-        var es = new Error('Máy chủ không có dịch vụ hồ sơ.'); es.notService = true; throw es;
-      }
-      return o;
-    });
-  });
+/* Đường dẫn chỉ là khóa nội bộ của persist.js. Không dự phòng qua mạng. */
+async function prApi(method, path, body){
+  const result=await browserProfileRequest(method,path,body);
+  if(method!=='GET' && typeof profileVault!=='undefined')await profileVault.flush();
+  return result;
 }
 /* Đợt 101 — chỉ coi là "có dịch vụ hồ sơ" khi /api/profiles trả ĐÚNG DẠNG {dir, profiles:[…]}. */
 function prServiceList(r){
@@ -107,13 +76,44 @@ function prApplyState(p, baseline){
   lastRiskSignature = '';
   prInvalidateRenderCaches();
   openYearActionYear = null;
-  prPendingCfYear = (p.viewState && p.viewState.cfYear) ? String(p.viewState.cfYear) : null;
-  if(p.viewState && p.viewState.tab) prActivateTab(p.viewState.tab);
+  /* Đợt 111 — tab/năm trong viewState đến từ FILE hồ sơ: chỉ nhận đúng dạng (tên tab t+số, năm 4 chữ số)
+     rồi mới ghép vào selector. Chuỗi lạ trước đây đi thẳng vào querySelector → ném lỗi giữa lúc mở. */
+  var vs = (p.viewState && typeof p.viewState === 'object') ? p.viewState : {};
+  prPendingCfYear = /^\d{4}$/.test(String(vs.cfYear == null ? '' : vs.cfYear)) ? String(vs.cfYear) : null;
+  if(typeof vs.tab === 'string' && /^t\d{1,2}$/.test(vs.tab) && $(vs.tab)) prActivateTab(vs.tab);
   prBaselinePending = baseline !== false;
-  if(baseline === false) prSavedSignature = '';
+  if (baseline === false) prSavedSignature = '';
   writeInputs();
   seedMoneyGood(document);
   refresh();
+}
+/* Đợt 111 — nạp hồ sơ CÓ HOÀN TÁC. prApplyState thay state rồi vẽ lại; nếu nội dung hồ sơ khiến migrate/
+   render ném lỗi thì màn hình phải về ĐÚNG tình trạng trước đó (kể cả thay đổi chưa lưu). Trước đây
+   prOpenByFile gán "hồ sơ đang mở" TRƯỚC khi nạp: lỗi nửa chừng → con trỏ trỏ sang file mới trong khi
+   dữ liệu trên màn hình vẫn là hồ sơ cũ → một lần Lưu ghi đè dữ liệu này lên file hồ sơ kia (cùng loại
+   sự cố 04/10). Trả true khi nạp xong; false khi đã hoàn tác + báo lỗi. */
+function prRestoreBefore(before){
+  prOpen = before.open; state = before.state; NOW = before.now; prRiskRun = before.risk;
+  prOfflineImported = before.imported;
+  prPendingCfYear = null; prBaselinePending = false;
+  setOpenProfileMeta(before.open ? { file:before.open.file, id:before.open.id, name:before.open.name, revision:before.open.revision, savedAt:before.open.savedAt } : null);
+  try{ prInvalidateRenderCaches(); writeInputs(); seedMoneyGood(document); refresh(); }catch(e2){}
+  prSavedSignature = before.sig;   /* refresh() vừa chốt baseline mới — trả mốc cũ để thay đổi chưa lưu vẫn được báo */
+  prRenderBar(); prRenderRiskOut(); prRefreshList();
+}
+/* Ảnh chụp tình trạng để hoàn tác. Phải chụp TRƯỚC KHI đụng tới prOpen — prOpenByFile gán prOpen sang hồ sơ
+   mới trước khi nạp, nên chỗ đó phải tự chụp rồi truyền vào prTryApply (chụp muộn thì hoàn tác ra đúng hồ sơ mới). */
+function prSnapshot(){
+  return { open:prOpen, state:state, now:NOW, sig:prSavedSignature, risk:prRiskRun, imported:prOfflineImported };
+}
+function prTryApply(p, failTitle, before){
+  before = before || prSnapshot();
+  try{ prApplyState(p); return true; }
+  catch(e){
+    prRestoreBefore(before);
+    appDialog({title:failTitle, html:'Nội dung hồ sơ này khiến ứng dụng báo lỗi nên không nạp — dữ liệu đang có được giữ nguyên.<br><code>'+esc(String(e && e.message || e))+'</code>', okText:'Đã hiểu'});
+    return false;
+  }
 }
 /* Handler danh sách đóng danh tính ĐỐI TƯỢNG state lúc gắn — profile mới có đối tượng mới nên
    mọi cache "__html" phải bị gỡ để refresh dựng lại handler với đối tượng của hồ sơ vừa mở. */
@@ -175,7 +175,7 @@ function prOfferRecovery(profile){
   .then(function(discard){
     if(prOpen !== current || !discard) return;
     prDeleteDraftQuiet();
-    prApplyState(profile);
+    if(!prTryApply(profile,'Không nạp được bản đã lưu')) return;
     prRenderRiskOut();
   });
 }
@@ -228,9 +228,14 @@ function prDiscardChanges(){
   .then(function(ok){
     if(!ok) return;
     prApi('GET','/api/profiles/file/'+encodeURIComponent(prOpen.file)).then(function(p){
+      var errs = profileStructuralErrors(p);   /* đợt 111 — file trên đĩa có thể đã bị sửa tay/sai kiểu */
+      if(errs.length){
+        appDialog({title:'File hồ sơ có lỗi', html:'Thay đổi chưa lưu được giữ nguyên. File trên đĩa có lỗi cấu trúc:<br>'+errs.map(esc).join('<br>'), okText:'Đã hiểu'});
+        return;
+      }
       prDeleteDraftQuiet();
       prRiskRun = p.lastRiskRun || null;
-      prApplyState(p);
+      if(!prTryApply(p,'Không đọc được hồ sơ')) return;
       prRenderRiskOut();
     }).catch(function(e){
       appDialog({title:'Không đọc được hồ sơ', html:esc(e.message), okText:'Đã hiểu'});
@@ -249,6 +254,7 @@ function prOpenByFile(file){
         appDialog({title:'File hồ sơ có lỗi', html:errs.map(esc).join('<br>'), okText:'Đã hiểu'});
         return;
       }
+      var before = prSnapshot();   /* đợt 111 — chụp TRƯỚC khi gán prOpen để lỗi nửa chừng còn hoàn tác được */
       if(prOpen && prDirty()) prDeleteDraftQuiet();
       prOpen = { file:file, id:p.id, name:p.name, description:p.description||'', revision:p.revision||1,
         createdAt:p.createdAt||new Date().toISOString(), savedAt:p.updatedAt||null };
@@ -256,7 +262,7 @@ function prOpenByFile(file){
       prOfflineImported = '';
       prLastSaveError = '';
       prRiskRun = p.lastRiskRun || null;
-      prApplyState(p);
+      if(!prTryApply(p,'Không mở được hồ sơ', before)) return;   /* lỗi nửa chừng → hoàn tác, prOpen không bị trỏ nhầm */
       prRenderRiskOut();
       prRefreshList();
 
@@ -529,9 +535,11 @@ function prImportFile(input){
   var f = input.files && input.files[0];
   input.value = '';
   if(!f) return;
+  if(f.size>16*1024*1024){appDialog({title:'File quá lớn',html:'Chỉ nhận hồ sơ tối đa 16 MB.'});return;}
   var rd = new FileReader();
-  rd.onload = function(){
-    var parsed = parseProfileText(String(rd.result));
+  rd.onload = function(){profileVault.read(String(rd.result),accept);};
+  function accept(raw){
+    var parsed = parseProfileText(raw);
     if(!parsed.ok){
       appDialog({title:'File không đọc được', html:parsed.errors.map(esc).join('<br>'), okText:'Đã hiểu'});
       return;
@@ -539,9 +547,9 @@ function prImportFile(input){
     var p = parsed.profile;
     if(!prService){
       prGuardDirty(function(){
-        prOfflineImported = p.name;
         prRiskRun = p.lastRiskRun || null;
-        prApplyState(p);
+        if(!prTryApply(p,'File khiến ứng dụng báo lỗi')) return;
+        prOfflineImported = p.name;
         prRenderRiskOut();
       });
       return;
@@ -578,11 +586,13 @@ function prImportFile(input){
 }
 
 /* ===== Xuất JSON — tải file độc lập về máy ===== */
-function prDownloadProfile(p){
+async function prDownloadProfile(p){
+  const encrypted=profileVault.enabled;
+  if(encrypted){try{p=await profileVault.backup(JSON.stringify(p));}catch{appDialog({title:"Không thể mã hóa bản sao",html:"Chưa xuất file."});return;}}
   var blob = new Blob([JSON.stringify(p, null, 1)], {type:'application/json'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = (profileSlug(p.name) || 'ho-so') + '-' + String(p.id || '').slice(-4) + '.json';
+  a.download = encrypted ? "lifehorizon-encrypted.json" : (profileSlug(p.name) || 'ho-so') + '-' + String(p.id || '').slice(-4) + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
 }
@@ -639,18 +649,10 @@ function profileBarInit(){
     if(prOpen && prDirty()){ ev.preventDefault(); ev.returnValue = ''; }
   });
   prRenderBar();
-  /* Đợt 101 — chỉ bật chế độ dịch vụ hồ sơ khi câu trả lời ĐÚNG DẠNG. Bản web tĩnh trả trang HTML 200
-     cho /api/profiles (và PUT bị 405): trước đây bị nhận là "có dịch vụ, thư mục trống" → người dùng
-     điện thoại không lưu được hồ sơ. Sai dạng / không phải JSON → catch → offline (tự lưu trình duyệt). */
-  prApi('GET','/api/profiles').catch(function(error){
-    var pages = typeof location !== 'undefined' && location.hostname.endsWith('.pages.dev');
-    if(!pages && !error.notService && error.status !== 404) throw error;
-    if(typeof browserProfileRequest !== 'function') throw error;
-    return browserProfileRequest('GET','/api/profiles').then(function(list){ list.browser=true; return list; });
-  }).then(function(r){
+  prApi('GET','/api/profiles').then(function(r){
     var svc = prServiceList(r);
     if(!svc) return Promise.reject(new Error('Danh sách hồ sơ không đúng dạng'));
-    prService = { dir:svc.dir, browser:!!r.browser };
+    prService = { dir:svc.dir, browser:true };
     prList = svc.list;
     if(prService.browser && typeof restoredSession !== 'undefined' && !restoredSession) prSavedSignature = stateSignature;
     var meta = getOpenProfileMeta();

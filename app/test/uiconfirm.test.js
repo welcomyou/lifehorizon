@@ -228,32 +228,23 @@ function uiProfiles(fetchImpl){
 }
 const resp=(status,text)=>Promise.resolve({ok:status>=200&&status<300,status,text:()=>Promise.resolve(text)});
 
-test('prApi: 200 nhưng thân là trang HTML (Cloudflare Pages trả index.html cho /api/*) → KHÔNG phải dịch vụ hồ sơ',async()=>{
-  const c=uiProfiles(()=>resp(200,'<!DOCTYPE html><html><head><title>LifeHorizon</title></head><body></body></html>'));
-  await assert.rejects(c.prApi('GET','/api/profiles'),e=>e.notService===true);
-  const c2=uiProfiles(()=>resp(200,''));                 /* thân rỗng cũng không phải dịch vụ */
-  await assert.rejects(c2.prApi('GET','/api/profiles'),e=>e.notService===true);
-  assert.equal(c.prServiceList(null),null);
-  assert.equal(c.prServiceList({}),null,'JSON nhưng không có mảng profiles → không coi là dịch vụ');
-  assert.equal(c.prServiceList({dir:'x',profiles:'không phải mảng'}),null);
+test('Hồ sơ và nháp không gọi mạng kể cả khi kho trình duyệt lỗi',async()=>{
+  let calls=0;
+  const c=uiProfiles(()=>{calls++;return resp(200,'{}')});
+  c.browserProfileRequest=async(method,path,body)=>({method,path,body});
+  for(const path of ['/api/profiles/file/a.json','/api/draft/a']){
+    for(const method of ['GET','PUT','DELETE']){
+      const r=await c.prApi(method,path,'private');
+      assert.equal(r.method,method);
+      assert.equal(r.path,path);
+    }
+  }
+  c.browserProfileRequest=async()=>{throw Error('quota')};
+  await assert.rejects(c.prApi('PUT','/api/draft/a','private'),/quota/);
+  assert.equal(calls,0);
 });
 
-test('prApi: dịch vụ thật trả JSON thì nhận như cũ; luôn gửi Accept: application/json; lỗi HTTP vẫn ném kèm status',async()=>{
-  let seen=null;
-  const c=uiProfiles((url,opt)=>{seen=opt;
-    return opt.method==='PUT'?resp(405,''):resp(200,JSON.stringify({ok:true,dir:'D:/ho-so',profiles:[{file:'a.json',ok:true}]}));});
-  const r=await c.prApi('GET','/api/profiles');
-  assert.equal(JSON.stringify(r),JSON.stringify({ok:true,dir:'D:/ho-so',profiles:[{file:'a.json',ok:true}]}));
-  assert.equal(seen.headers.Accept,'application/json','gửi Accept JSON để trang tĩnh không trả HTML');
-  const svc=c.prServiceList(r);
-  assert.equal(svc.dir,'D:/ho-so');assert.equal(svc.list.length,1);
-  await assert.rejects(c.prApi('PUT','/api/profiles/file/x.json','{}'),e=>e.status===405);
-  assert.equal(seen.headers['Content-Type'],'application/json');
-  const c2=uiProfiles(()=>resp(404,'{"ok":false,"error":"Không tìm thấy hồ sơ"}'));
-  await assert.rejects(c2.prApi('GET','/api/profiles/file/x.json'),e=>e.status===404&&e.message==='Không tìm thấy hồ sơ');
-});
-
-test('profileBarInit: bản web (HTML 200) → chế độ offline — ẩn Lưu, không còn "Thư mục hồ sơ trống"',async()=>{
+test('profileBarInit: thiếu kho trình duyệt thì ẩn Lưu',async()=>{
   const els=new Map(),el=id=>{if(!els.has(id))els.set(id,{});return els.get(id);};
   const c=uiProfiles(()=>resp(200,'<!DOCTYPE html><html></html>'));
   c.$=el;c.window={addEventListener(){}};
@@ -267,13 +258,14 @@ test('profileBarInit: bản web (HTML 200) → chế độ offline — ẩn Lưu
   assert.match(el('profileStatus').innerHTML,/Tự lưu trong trình duyệt/);
 });
 
-test('profileBarInit: dịch vụ thật (danh sách JSON) → bật chế độ dịch vụ, menu hiện Lưu hồ sơ khi chưa chọn bản nào',async()=>{
+test('profileBarInit: kho trình duyệt, menu hiện Lưu hồ sơ khi chưa chọn bản nào',async()=>{
   const els=new Map(),el=id=>{if(!els.has(id))els.set(id,{});return els.get(id);};
-  const c=uiProfiles(()=>resp(200,JSON.stringify({ok:true,dir:'D:/ho-so',profiles:[{file:'a.json',id:'a',name:'Hồ sơ A',ok:true}]})));
+  const c=uiProfiles(()=>assert.fail('network'));
+  c.browserProfileRequest=async()=>({dir:'Trình duyệt này',profiles:[{file:'a.json',id:'a',name:'Hồ sơ A',ok:true}]});
   c.$=el;c.window={addEventListener(){}};
   c.profileBarInit();
   await tick();await tick();
-  assert.equal(c.prService&&c.prService.dir,'D:/ho-so');
+  assert.equal(c.prService&&c.prService.dir,'Trình duyệt này');
   assert.equal(c.prList.length,1);
   assert.equal(el('prSave').hidden,false);assert.equal(el('prSave').disabled,false);
   assert.equal(el('prDiscard').disabled,true);

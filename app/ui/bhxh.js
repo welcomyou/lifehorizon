@@ -66,7 +66,7 @@ function renderPersonMeta(){
   } else {
     html='<div class="card" style="padding:10px 12px;" data-o="'+objToken(p)+'"><div class="row person-meta-row" style="align-items:end;">'+
       '<div style="max-width:200px;"><label>Tên</label><input data-f="name" value="'+esc(p.name||'')+'" placeholder="ví dụ: Vợ"></div>'+
-      '<div style="max-width:140px;"><label>Năm sinh</label><input type="text" inputmode="numeric" class="num" data-f="birthYear" value="'+p.birthYear+'"></div>'+
+      '<div style="max-width:140px;"><label>Năm sinh</label><input type="text" inputmode="numeric" class="num" data-f="birthYear" value="'+numText(p.birthYear)+'"></div>'+
       '<div style="max-width:120px;"><label>Giới tính</label><select data-f="gender"><option value="male"'+(p.gender!=='female'?' selected':'')+'>Nam</option><option value="female"'+(p.gender==='female'?' selected':'')+'>Nữ</option></select></div>'+
       '<div style="flex:0 0 auto;"><button type="button" class="del" data-f="delPerson" title="Xóa người này khỏi gia đình">✕ Xóa người</button></div></div></div>';
     wire=function(box){
@@ -296,7 +296,7 @@ function renderFamilySummary(){
   function row(p,pi){
     var ps=p?p.pension:state.pensionSimple, pr=pensionProjection(ps);
     var retIdx=retireAgeMonths(personBirth(p),personGender(p));
-    var h='<b>'+esc(personLabel(p,pi))+'</b> · '+(personGender(p)==='male'?'Nam':'Nữ')+' · sinh '+personBirth(p)+
+    var h='<b>'+esc(personLabel(p,pi))+'</b> · '+(personGender(p)==='male'?'Nam':'Nữ')+' · sinh '+numText(personBirth(p))+
       ' · nghỉ hưu '+ymToStr(retIdx)+' ('+personAgeAt(p,retIdx)+' tuổi)';
     if(ps.amount>0){
       totAmt+=ps.amount; amtCount++;

@@ -9,8 +9,20 @@ var TYPES = {
 
 function esc(s){return String(s===undefined?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-/* Hiển thị tháng ở dạng người Việt quen thuộc: 01/2027 (không dùng "January 2027" của input month) */
-function ymToVN(s){ var p = String(s||'').split('-'); return p.length === 2 ? (('0'+p[1]).slice(-2)) + '/' + p[0] : (s||''); }
+/* Hiển thị tháng ở dạng người Việt quen thuộc: 01/2027 (không dùng "January 2027" của input month).
+   Đợt 111 — an toàn HTML: chỉ nhận đúng chuỗi số năm-tháng (hoặc tháng/năm) và trả về CHUỖI SỐ đã chuẩn
+   hóa; mọi giá trị khác → ''. Trước đây chuỗi lạ được trả nguyên tố → hồ sơ JSON bên ngoài có thể ghép
+   thẳng tag vào ô nhập (ui/bhxh.js). Tháng "7" → "07". */
+function ymToVN(s){
+  var t = String(s == null ? '' : s), m = t.match(/^(\d{1,4})-(\d{1,2})$/);
+  if(m) return ('0'+m[2]).slice(-2)+'/'+m[1];
+  m = t.match(/^(\d{1,2})\/(\d{4})$/);
+  return m ? ('0'+m[1]).slice(-2)+'/'+m[2] : '';
+}
+/* Đợt 111 — biến giả định là SỐ lấy từ state/hồ sơ chỉ được ghép vào markup khi THẬT SỰ là số (hiển thị
+   y như String(), kể cả NaN); kiểu khác (chuỗi lạ trong file JSON bên ngoài) → ''. Dùng ở mọi chỗ
+   ghép số vào HTML thay vì nối chuỗi trần — esc() chỉ đủ cho trường chữ, trường "đáng lẽ là số" dễ bị bỏ sót. */
+function numText(v){ return typeof v === 'number' ? String(v) : ''; }
 function vnToYM(s){ var i = parseYM(s); if(isNaN(i)) return null; return Math.floor(i/12) + '-' + (('0'+((i%12)+1)).slice(-2)); }
 
 /* P1 (13/09/2026) — nhập nhanh mốc tháng: bộ parse MỀM dành cho ô nhập UI, thử parseYM chuẩn
@@ -307,15 +319,16 @@ function riskSummaryHtml(r){
       row('Nhóm kịch bản không đủ chi · Trung bình tuổi bắt đầu thiếu tiền',age(d.emptyAge));
   }
   var capital=d.capital;
-  if(!capital)return html;
+  if(!capital||typeof capital!=='object'||!Array.isArray(capital.levels))return html;   /* đợt 111 — lastRiskRun nằm trong file hồ sơ, không tin kiểu */
   html+='<h4>Vốn cần thêm theo tỷ lệ kịch bản đạt mục tiêu</h4>'+
     '<div class="hint">Vốn thanh khoản hiện có <b>'+fmtMoney(capital.initial)+' đ</b>. Mỗi ô là một phương án riêng. Mở ô để xem tổng vốn và số dư từng nhóm ở Tab 2.</div>'+
     '<div class="risk-table"><table><thead><tr><th>% Kịch bản</th><th>Không cạn tiền</th><th>Không cạn tiền và không giảm cuối kỳ</th><th title="Đủ chi suốt kỳ và có xu hướng tăng cuối kỳ. Vẫn có thể có tháng giảm.">Đủ chi và tăng cuối kỳ</th></tr></thead><tbody>';
   capital.levels.forEach(function(level){
+    if(!level||typeof level!=='object')return;
     html+='<tr><th scope="row">Đạt '+fmtMoney(level.rate)+'%</th>';
-    level.goals.forEach(function(g){
-      if(!g){html+='<td>'+(capital.initial?'Chưa tìm thấy':'Chưa có vốn')+'</td>';return;}
-      var a=g.assets;
+    (Array.isArray(level.goals)?level.goals:[]).forEach(function(g){
+      if(!g||typeof g!=='object'){html+='<td>'+(capital.initial?'Chưa tìm thấy':'Chưa có vốn')+'</td>';return;}
+      var a=g.assets||{};
       html+='<td><details><summary>'+(g.percent?'<b>+'+fmtMoney(g.percent)+'%</b><br>'+fmtMoney(g.extra)+' đ':'Đã đạt')+
         '</summary><div>Tổng <b>'+fmtMoney(g.total)+' đ</b></div>'+
         '<div>MMF '+fmtMoney(a.mmf)+' đ</div><div>Tiết kiệm '+fmtMoney(a.tk)+' đ</div>'+
@@ -325,7 +338,7 @@ function riskSummaryHtml(r){
     html+='</tr>';
   });
   html+='</tbody></table></div><div class="hint">Mỗi lần kiểm tra dùng bộ kịch bản mới nên kết quả có thể khác.</div>';
-  if(capital.limit!=null)html+='<div class="hint">Giới hạn dữ liệu cho phép thử thêm tối đa '+capital.limit+'% vốn.</div>';
+  if(capital.limit!=null)html+='<div class="hint">Giới hạn dữ liệu cho phép thử thêm tối đa '+numText(capital.limit)+'% vốn.</div>';
   return html;
 }
 

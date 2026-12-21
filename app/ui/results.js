@@ -466,6 +466,8 @@ function yearActionSummary(ms){
   return parts.join(' · ');
 }
 function setYearActionOpen(year){
+  /* Đợt 111 — year có thể đến từ viewState của file hồ sơ: chỉ là chữ số mới được ghép vào selector */
+  if(year!=null && !/^\d{1,6}$/.test(String(year))) return;
   var table=$('yearTable');if(!table)return;
   table.querySelectorAll('.year-plan-detail').forEach(function(row){row.hidden=true;});
   table.querySelectorAll('.year-toggle').forEach(function(btn){btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-label','Mở kế hoạch năm '+btn.dataset.year);btn.querySelector('.year-caret').textContent='▸';});
@@ -684,6 +686,7 @@ $('riskBtn').onclick=function(){
     };
     // Reuse the same versioned scripts as the page, including offline.
     var sources=Array.from(document.scripts).filter(function(s){
+      if (/^state\/vault\.js/.test(s.getAttribute('src')||'')) return false;
       return /^(core\/|state\/|ui\/common\.js)/.test(s.getAttribute('src')||'');
     }).map(function(s){return s.src;});
     previousRiskSeed=seed;

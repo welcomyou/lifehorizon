@@ -8,3 +8,6 @@ require('./review29.test');
 require('./newui.test');
 require('./uiconfirm.test');
 require('./fundfees.test');
+require('./security.test');
+require('./server.test');
+require('./vault.test');

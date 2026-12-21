@@ -17,8 +17,8 @@ var SAVE_KEY = 'lifesim_vn_state_v1';
 /* Đợt 88 — id hồ sơ mà state trong bản lưu thuộc về (đọc MỘT LẦN lúc boot trong loadState).
    saveState ghi nó vào CÙNG bản ghi với state (nguyên tử) nhưng không đụng biến này: hai tab dùng
    chung khóa localStorage, con trỏ "hồ sơ đang mở" nằm khóa riêng có thể bị tab khác ghi lệch —
-   ghép state-với-hồ sơ theo cặp nguyên tử thì không bao giờ trộn nhầm (sự cố 04/10/2026: state
-   hồ sơ "Nguyễn Hồng Quân" bị Lưu đè vào file hồ sơ "Đầy đủ"). */
+   ghép state-với-hồ sơ theo cặp nguyên tử thì không bao giờ trộn nhầm (sự cố 04/10/2026: state của hồ sơ
+   người dùng A bị Lưu đè vào file của hồ sơ B). */
 var savedOpenId=null;
 var interruptedEdit=null;
 function saveState(){
@@ -35,7 +35,7 @@ function saveState(){
       edit = !prBaselinePending && prDirty() ?
         {id:oid, revision:prOpen.revision, at:new Date().toISOString()} : null;
     }
-    localStorage.setItem(SAVE_KEY, JSON.stringify({v:1, openId:oid, edit:edit, state:state}));
+    profileStorage().setItem(SAVE_KEY, JSON.stringify({v:1, openId:oid, edit:edit, state:state}));
     if(saveFailed){saveFailed=false;updateSaveStatus();}
   }catch(e){
     if(!saveFailed){saveFailed=true;updateSaveStatus();}
@@ -47,12 +47,14 @@ function updateSaveStatus(){
   var isRescue = rescueRaw !== null;
   el.innerHTML='<div class="warnbar">⚠ <div><b>Chưa lưu được vào trình duyệt</b> — thay đổi sẽ mất khi tải lại trang. Bản lưu tốt lần cuối vẫn còn nguyên.'+(isRescue?'<br>Phục hồi dữ liệu gốc thất bại — nút bên dưới xuất <b>BẢN GỐC</b> cần cứu, không phải cấu hình mẫu đang hiển thị.':'')+'</div><button type="button" class="btn mini" id="backupJsonBtn">'+(isRescue?'Sao lưu BẢN GỐC (JSON)':'Sao lưu JSON')+'</button></div>';
   var b=$('backupJsonBtn'); if(b)b.onclick=function(){
+    if(typeof profileVault!=='undefined' && profileVault.enabled &&
+       !window.confirm('Bản cứu dữ liệu này sẽ sao chép văn bản chưa mã hóa vào bộ nhớ tạm. Tiếp tục?'))return;
     var txt = isRescue ? rescueRaw : JSON.stringify(state,null,1);
     function done(ok){ appDialog({title:ok?(isRescue?'Đã sao chép BẢN GỐC':'Đã sao chép cấu hình'):'Không sao chép được tự động', html:ok
       ? (isRescue
           ? 'Đây là raw bản gốc y hệt trong localStorage (kể cả phần không đọc được). Dán vào tệp để giữ dự phòng; có thể phục hồi bằng cách ghi lại vào localStorage khóa <b>'+SAVE_KEY+'</b> rồi tải lại trang.'
           : 'Dán vào tệp văn bản để giữ dự phòng. Có thể phục hồi bằng cách ghi lại vào localStorage khóa <b>'+SAVE_KEY+'</b>.')
-      : 'Trình duyệt chặn clipboard — mở DevTools và chạy:<br><code>copy('+(isRescue?'window.__rescueRaw || localStorage.getItem(\''+SAVE_KEY+'\')':'JSON.stringify(state)')+')</code>', okText:'Đã hiểu'}); }
+      : 'Trình duyệt chặn clipboard — mở DevTools và chạy:<br><code>copy('+(isRescue?'window.__rescueRaw || profileStorage().getItem(\''+SAVE_KEY+'\')':'JSON.stringify(state)')+')</code>', okText:'Đã hiểu'}); }
     if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){done(true);},function(){done(fallbackCopy(txt));}); }
     else done(fallbackCopy(txt));
   };
@@ -260,13 +262,13 @@ function seriesStructureBroken(saved){
    JSON của thư mục profiles do app/server.js quản lý. */
 var PROFILE_META_KEY='lifesim_vn_open_profile_v1';
 function getOpenProfileMeta(){
-  try{ var raw=localStorage.getItem(PROFILE_META_KEY); var m=raw?JSON.parse(raw):null; return (m&&typeof m==='object')?m:null; }
+  try{ var raw=profileStorage().getItem(PROFILE_META_KEY); var m=raw?JSON.parse(raw):null; return (m&&typeof m==='object')?m:null; }
   catch(e){ return null; }
 }
 function setOpenProfileMeta(m){
   try{
-    if(m)localStorage.setItem(PROFILE_META_KEY,JSON.stringify(m));
-    else localStorage.removeItem(PROFILE_META_KEY);
+    if(m)profileStorage().setItem(PROFILE_META_KEY,JSON.stringify(m));
+    else profileStorage().removeItem(PROFILE_META_KEY);
   }catch(e){ /* meta là tiện ích — không chặn lưu state chính */ }
 }
 /* Mở hồ sơ thay thế dữ liệu đang chạy: gỡ cờ lỗi lưu/phục hồi cũ kẻo chặn saveState của hồ sơ mới */
@@ -276,7 +278,7 @@ function resetRescueFlags(){
 }
 function loadState(){
   try{
-    var raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
+    var raw=profileStorage().getItem(SAVE_KEY);if(!raw)return false;
     var saved=JSON.parse(raw);if(!saved||typeof saved!=='object')throw new Error('Bản lưu không hợp lệ');
     /* Đợt 88 — bản ghi mới gói {v:1, openId, state}: tách vỏ trước, mọi kiểm tra schema/migration
        bên dưới chạy trên state bên trong. Bản lưu cũ (state trơn) đọc thẳng, savedOpenId rỗng →
@@ -287,33 +289,33 @@ function loadState(){
       saved=saved.state;
     }else savedOpenId=null;
     if(saved.schemaVersion===undefined||saved.schemaVersion<7){
-      if(!localStorage.getItem(SAVE_KEY+'_backup_before_v7'))localStorage.setItem(SAVE_KEY+'_backup_before_v7',raw);
+      if(!profileStorage().getItem(SAVE_KEY+'_backup_before_v7'))profileStorage().setItem(SAVE_KEY+'_backup_before_v7',raw);
     }
     if(saved.schemaVersion===undefined||saved.schemaVersion<6){
-      if(!localStorage.getItem(SAVE_KEY+'_backup_before_v6'))localStorage.setItem(SAVE_KEY+'_backup_before_v6',raw);
+      if(!profileStorage().getItem(SAVE_KEY+'_backup_before_v6'))profileStorage().setItem(SAVE_KEY+'_backup_before_v6',raw);
       migrationMessages.push('Đã nâng cấp (v6): cách phân bổ cũ đã được bỏ. Hồ sơ giờ dùng chiến lược đầu tư theo giai đoạn ở Tab 6 — kiểm tra lại tỷ trọng và số tháng dự phòng nếu bạn chưa từng chỉnh.');
     }
     if(saved.schemaVersion===undefined||saved.schemaVersion<2){
-      if(!localStorage.getItem(SAVE_KEY+'_backup_before_v2'))localStorage.setItem(SAVE_KEY+'_backup_before_v2',raw);
+      if(!profileStorage().getItem(SAVE_KEY+'_backup_before_v2'))profileStorage().setItem(SAVE_KEY+'_backup_before_v2',raw);
       migrationMessages.push('Đã nâng cấp: giữ số dư và chuỗi đã lưu; bỏ gom mua BĐS, tỷ lệ BĐS cũ chuyển về MMF. Kiểm tra lại năm bán BĐS (bán cuối năm), giá vàng bán lại mặc định thấp hơn giá mua 2%. Bản lưu cũ được giữ dự phòng.');
     }
     /* v3 — lương hưu hai giai đoạn (BAN_GIAO_CPI_LUONG_HUU_2026-09-10.md): ô mức hưu đổi nghĩa
        từ "giá tại tháng hưởng" sang "giá hiện tại". Bản lưu cũ có mức hưu > 0 không ghi rõ gốc giá
        → không suy đoán: giữ nguyên số, đánh dấu cần xác nhận ở Tab 4 (mục 7.2). */
     if(saved.schemaVersion===2){
-      if(!localStorage.getItem(SAVE_KEY+'_backup_before_v3'))localStorage.setItem(SAVE_KEY+'_backup_before_v3',raw);
+      if(!profileStorage().getItem(SAVE_KEY+'_backup_before_v3'))profileStorage().setItem(SAVE_KEY+'_backup_before_v3',raw);
       migrationMessages.push('Đã nâng cấp lương hưu (v3): ô mức hưu giờ là tiền theo giá hiện tại — phần mềm tự nhân lạm phát đến tháng bắt đầu hưởng rồi tăng sau từng năm hưởng.'+
         ((saved.pensionSimple&&saved.pensionSimple.amount>0)?' Bản cũ có mức hưu đang lưu: chọn nghĩa của số đó ở Tab 4 khi mở lại.':'')+' Bản lưu trước nâng cấp được giữ dự phòng.');
     }
     /* v4 — gia đình nhiều người (M1 11/09/2026): thay đổi cộng thêm, không dựng lại dữ liệu cũ;
        vẫn sao dự phòng raw theo đúng quy ước các lần nâng cấp trước. */
     if(saved.schemaVersion===undefined||saved.schemaVersion<4){
-      if(!localStorage.getItem(SAVE_KEY+'_backup_before_v4'))localStorage.setItem(SAVE_KEY+'_backup_before_v4',raw);
+      if(!profileStorage().getItem(SAVE_KEY+'_backup_before_v4'))profileStorage().setItem(SAVE_KEY+'_backup_before_v4',raw);
       migrationMessages.push('Đã thêm hỗ trợ gia đình nhiều người (v4): hồ sơ gốc giữ nguyên — bấm “＋ Thêm người” ở Tab 4 để thêm vợ/chồng, mỗi người có giai đoạn đóng BHXH và lương hưu riêng; mô phỏng cộng hưu đúng thời điểm từng người bắt đầu nhận. Bản lưu trước nâng cấp được giữ dự phòng.');
     }
     /* v8 — BĐS theo giá hiện tại (báo + quy đổi nằm trong migrateState; ở đây chỉ sao dự phòng raw). */
     if(saved.schemaVersion===undefined||saved.schemaVersion<8){
-      if(!localStorage.getItem(SAVE_KEY+'_backup_before_v8'))localStorage.setItem(SAVE_KEY+'_backup_before_v8',raw);
+      if(!profileStorage().getItem(SAVE_KEY+'_backup_before_v8'))profileStorage().setItem(SAVE_KEY+'_backup_before_v8',raw);
     }
     /* F03/R07/S04 — JSON parse được nhưng một chuỗi lợi suất sai cấu trúc: LUÔN sao raw hiện tại vào
        khóa thời điểm MỚI (không đè backup cũ của lần phục hồi trước); chỉ khi ghi khóa mới THẤT BẠI
@@ -322,8 +324,8 @@ function loadState(){
       var newKey = SAVE_KEY+'_backup_series_'+Date.now();
       var wrote = false;
       try{
-        localStorage.setItem(newKey, raw);
-        wrote = localStorage.getItem(newKey) === raw;
+        profileStorage().setItem(newKey, raw);
+        wrote = profileStorage().getItem(newKey) === raw;
       }catch(e2){ wrote = false; }
       if(!wrote){
         rescueRaw = raw;               /* S03 — nút xuất phải cứu đúng bản gốc này */
@@ -332,7 +334,7 @@ function loadState(){
         return false;
       }
       var oldBk = null;
-      try{ oldBk = localStorage.getItem(SAVE_KEY+'_backup_before_series_fix'); }catch(e3){}
+      try{ oldBk = profileStorage().getItem(SAVE_KEY+'_backup_before_series_fix'); }catch(e3){}
       migrationMessages.push('Đã sao bản gốc (trước khi sửa chuỗi hỏng) vào khóa '+newKey+'.'+(oldBk !== null ? ' Bản sao cũ ở khóa '+SAVE_KEY+'_backup_before_series_fix được giữ nguyên, không ghi đè.' : ''));
     }
     state=migrateState(saved);if(isFinite(state.startMonth))NOW=state.startMonth;return true;
@@ -346,12 +348,12 @@ async function browserProfileRequest(method, path, body){
   var parts = path.split('?');
   if(parts[0] === '/api/profiles'){
     var profiles = [];
-    for(var i=0; i<localStorage.length; i++){
-      var key = localStorage.key(i);
+    for(var i=0; i<profileStorage().length; i++){
+      var key = profileStorage().key(i);
       if(!key || !key.startsWith(prefix+'file/')) continue;
       var file = key.slice((prefix+'file/').length);
       try{
-        var p = JSON.parse(localStorage.getItem(key));
+        var p = JSON.parse(profileStorage().getItem(key));
         profiles.push({file:file,ok:true,name:p.name,description:p.description,updatedAt:p.updatedAt,revision:p.revision});
       }catch(e){ profiles.push({file:file,ok:false,error:'Dữ liệu không đọc được'}); }
     }
@@ -361,11 +363,11 @@ async function browserProfileRequest(method, path, body){
   var id = decodeURIComponent(parts[0].split('/').pop());
   var storageKey = prefix + (draft?'draft/':'file/') + id;
   if(method==='DELETE'){
-    localStorage.removeItem(storageKey);
-    if(!draft) localStorage.removeItem(prefix+'draft/'+id.replace(/\.json$/,''));
+    profileStorage().removeItem(storageKey);
+    if(!draft) profileStorage().removeItem(prefix+'draft/'+id.replace(/\.json$/,''));
     return {};
   }
-  var raw = localStorage.getItem(storageKey);
+  var raw = profileStorage().getItem(storageKey);
   if(method==='GET'){
     if(!raw && !draft) throw new Error('Không tìm thấy hồ sơ');
     return raw ? JSON.parse(raw) : null;
@@ -381,7 +383,13 @@ async function browserProfileRequest(method, path, body){
     if(previous) profile.revision = previous.revision + 1;
     profile.updatedAt = new Date().toISOString();
   }
-  try{ localStorage.setItem(storageKey,JSON.stringify(profile)); }
+  try{ profileStorage().setItem(storageKey,JSON.stringify(profile)); }
   catch(e){ throw new Error('Trình duyệt hết chỗ hoặc chặn lưu. Hãy xuất JSON để sao lưu.'); }
   return {savedAt:profile.updatedAt, revision:profile.revision};
+}
+
+function profileStorage(){
+  if(typeof profileVault!=='undefined')return profileVault.storage();
+  if(localStorage.getItem('lifehorizon.vault.v1')!==null)throw Error('Kho đã khóa');
+  return localStorage;
 }

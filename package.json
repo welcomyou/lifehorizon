@@ -2,7 +2,7 @@
   "name": "lifehorizon",
   "private": true,
   "version": "1.1.0",
-  "description": "LifeHorizon - Dòng tiền cuộc đời — mô phỏng dòng tiền cả đời bằng VND; chạy LifeHorizon.bat hoặc npm run serve (Node thuần cho file tĩnh + API hồ sơ profile)",
+  "description": "LifeHorizon - Dòng tiền cuộc đời — mô phỏng dòng tiền cả đời bằng VND; chạy LifeHorizon.bat hoặc npm run serve (Node thuần cho file tĩnh)",
   "scripts": {
     "start": "node app/server.js --open",
     "serve": "node app/server.js",

@@ -2,7 +2,7 @@
 // - Điều hướng (index.html): mạng trước để luôn dùng bản mới, offline dùng cache
 // - File tĩnh (js/icon/manifest): cache-first stale-while-revalidate
 //   (script có ?v=… đổi mỗi bản deploy → tự tải bản mới, không kẹt cache cũ)
-const VERSION = 'v1.1.22';
+const VERSION = 'v1.1.25';
 const CACHE = `lifehorizon-${VERSION}`;
 const PRECACHE = [
   './index.html',

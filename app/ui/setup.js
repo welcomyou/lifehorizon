@@ -38,7 +38,8 @@ function drawTimeline(el, minIdx, maxIdx, retireIdx){
     var end = periodEnd(p, retireIdx);
     var l = (Math.max(p._f,minIdx)-minIdx)/span*100, w = (Math.min(end,maxIdx)-Math.max(p._f,minIdx))/span*100;
     if(w <= 0) return;
-    html += '<div class="seg" style="left:'+l+'%;width:'+w+'%;background:'+TYPES[p.type].color+';" title="'+TYPES[p.type].label+'"></div>';
+    var tp = TYPES[p.type] || TYPES.none;   /* đợt 111 — loại giai đoạn lạ (hồ sơ JSON bên ngoài) không được làm app văng lỗi */
+    html += '<div class="seg" style="left:'+l+'%;width:'+w+'%;background:'+tp.color+';" title="'+tp.label+'"></div>';
   });
   html += '</div>';
   var rl = null;
@@ -294,9 +295,11 @@ function renderMilestoneBox(boxId, getList, anchorLock){
   var h = '<div class="msrow head'+rowClass+'"><div>Năm thứ</div><div>Năm</div><div>Giai đoạn</div><div>'+moneyHead+'</div>'+futureHead+'<div></div></div>';
   list.forEach(function(ms, i){
     var calY = Math.floor((NOW+12*ms.y)/12), apFrom = ymToStr(NOW+12*ms.y);
-    var futureCell=anchorLock?'<div><input type="text" class="ms-future-value" value="'+fmtMoney(ms.monthly*Math.pow(1+state.infl/100,ms.y))+'" aria-label="Chi phí tháng tại năm thứ '+ms.y+' đã cộng lạm phát" disabled tabindex="-1"></div>':'';
-    h += '<div class="msrow'+rowClass+'" data-o="'+objToken(ms)+'"><div><input type="text" inputmode="numeric" class="num" value="'+ms.y+'" data-k="m" data-i="'+i+'" title="Mốc năm thứ '+ms.y+' áp dụng từ '+apFrom+' (năm thứ tính từ tháng gốc)"></div>'+
-      '<div class="cyear" title="Năm thứ '+ms.y+' bắt đầu áp dụng từ '+apFrom+' — tính theo tháng gốc, không sửa được">'+calY+'</div>'+
+    /* Đợt 111 — năm thứ là số; hồ sơ JSON bên ngoài nhét chuỗi vào đây phải ra rỗng, không được ghép thẳng tag */
+    var yText = numText(ms.y);
+    var futureCell=anchorLock?'<div><input type="text" class="ms-future-value" value="'+fmtMoney(ms.monthly*Math.pow(1+state.infl/100,ms.y))+'" aria-label="Chi phí tháng tại năm thứ '+yText+' đã cộng lạm phát" disabled tabindex="-1"></div>':'';
+    h += '<div class="msrow'+rowClass+'" data-o="'+objToken(ms)+'"><div><input type="text" inputmode="numeric" class="num" value="'+yText+'" data-k="m" data-i="'+i+'" title="Mốc năm thứ '+yText+' áp dụng từ '+apFrom+' (năm thứ tính từ tháng gốc)"></div>'+
+      '<div class="cyear" title="Năm thứ '+yText+' bắt đầu áp dụng từ '+apFrom+' — tính theo tháng gốc, không sửa được">'+calY+'</div>'+
       '<div><input type="text" value="'+esc(ms.label||'')+'" placeholder="tên mốc" data-k="ml" data-i="'+i+'"></div>'+
       '<div><input type="text" inputmode="numeric" class="money" value="'+fmtMoney(ms.monthly)+'" data-k="mm" data-i="'+i+'" title="'+moneyTip+'"></div>'+
       futureCell+
@@ -327,7 +330,7 @@ function renderMilestoneBox(boxId, getList, anchorLock){
         var what = anchorLock ? 'mốc chi' : 'khoản cố định';
         /* Mốc là hàm bậc thang (monthlyLevel/fixedLevel): xóa mốc thì mốc TRƯỚC kéo dài; mốc đầu tiên bị xóa thì về 0 */
         var earlier = getList().some(function(m){ return m !== ms && m.y < ms.y; });
-        return {title:'Xóa '+what+'?', html:'Xóa <b>'+esc(ms.label || what+' không tên')+'</b> năm thứ '+ms.y+
+        return {title:'Xóa '+what+'?', html:'Xóa <b>'+esc(ms.label || what+' không tên')+'</b> năm thứ '+numText(ms.y)+
           ' (từ '+ymToStr(NOW+12*ms.y)+'), '+fmtMoney(ms.monthly)+' đ/tháng'+(anchorLock?' theo giá hiện tại':'')+'. '+
           (earlier ? 'Từ mốc này về sau, mức của mốc trước được tính kéo dài tới mốc kế tiếp.'
                    : 'Trước mốc kế tiếp sẽ không còn '+what+' này (bằng 0).')};
@@ -344,7 +347,7 @@ function renderEvents(kind, boxId){
     if(e.kind !== kind) return;
     var fv = e.amount * Math.pow(1+state.infl/100, e.y);
     h += '<div data-o="'+objToken(e)+'">';   /* S02 — wrapper giữ định danh đối tượng qua các lần sort */
-    h += '<div class="erow event-value-row"><div><span class="event-mobile-label">Năm thứ</span><input type="text" inputmode="numeric" class="num" value="'+e.y+'" data-k="e" data-i="'+i+'" title="Xảy ra cuối tháng '+ymToStr(NOW+Math.round(e.y*12))+'"></div>'+
+    h += '<div class="erow event-value-row"><div><span class="event-mobile-label">Năm thứ</span><input type="text" inputmode="numeric" class="num" value="'+numText(e.y)+'" data-k="e" data-i="'+i+'" title="Xảy ra cuối tháng '+ymToStr(NOW+Math.round(e.y*12))+'"></div>'+
       '<div><span class="event-mobile-label">Tên sự kiện</span><input type="text" value="'+esc(e.label||'')+'" placeholder="tên" data-k="el" data-i="'+i+'"></div>'+
       '<div><span class="event-mobile-label">Số tiền (giá hiện tại)</span><input type="text" inputmode="numeric" class="money" value="'+fmtMoney(e.amount)+'" data-k="ea" data-i="'+i+'"></div>'+
       '<div><span class="event-mobile-label">'+whenLabel+'</span><input type="text" class="event-future-value" value="'+fmtMoney(fv)+'" aria-label="'+whenLabel+' đã cộng lạm phát" disabled tabindex="-1"></div>'+
@@ -373,7 +376,7 @@ function renderEvents(kind, boxId){
       }, function(){
         if(!ev0) return null;
         return {title:isExpense?'Xóa sự kiện chi?':'Xóa sự kiện thu?', html:'Xóa <b>'+esc(ev0.label||'sự kiện không tên')+'</b> năm thứ '+
-          ev0.y+' ('+ymToStr(NOW+Math.round(ev0.y*12))+'), '+fmtMoney(ev0.amount)+' đ (giá hiện tại).'};
+          numText(ev0.y)+' ('+ymToStr(NOW+Math.round(ev0.y*12))+'), '+fmtMoney(ev0.amount)+' đ (giá hiện tại).'};
       });
     });
   });

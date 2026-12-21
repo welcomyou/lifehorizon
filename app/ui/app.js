@@ -272,7 +272,7 @@ $('resetRates').onclick=function(){resetInvestmentDefaults('rates');};
 $('resetScenarios').onclick=function(){resetInvestmentDefaults('scenarios');};
 
 document.querySelectorAll('input, select').forEach(function(el){
-  if(el.id === 'navTabsSelect') return;   /* dropdown tab tự xử lý change phía trên */
+  if(el.id === 'navTabsSelect' || el.id.startsWith('vault')) return;   /* dropdown tab tự xử lý change phía trên */
   el.addEventListener('change', scheduleRefresh);
 });
 
@@ -281,12 +281,18 @@ ensureSeries();
 var sampleSignature=stateSig(state);
 /* Khi đọc lại, migrateState loại tỷ trọng phân bổ cũ không còn dùng. */
 var restoredSampleSignature=stateSig(Object.assign({},state,{allocPolicy:{lumpEnabled:false,lumpAlloc:{}}}));
-var restoredSession = loadState();
+var restoredSession;
+function startProfileSession(){
+restoredSession = loadState();
 writeInputs();
 seedMoneyGood(document);
 refresh();
 /* Hồ sơ (profile) — khởi động SAU boot chính: dò dịch vụ local, khôi phục "hồ sơ đang mở", bản nháp */
 if(typeof profileBarInit==='function')profileBarInit();
+}
+if(typeof profileVault!=='undefined')profileVault.start(startProfileSession);
+else if(!document.getElementById('vaultDialog') || typeof HTMLDialogElement==='undefined')startProfileSession();
+else throw Error('Không tải được mã bảo vệ hồ sơ. Hãy tải lại trang.');
 
 function renderInvestmentCharts(){
   renderSeriesChart('scGold','gold','Vàng',ASSET_COLORS.gold.c);

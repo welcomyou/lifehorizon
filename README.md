@@ -16,13 +16,13 @@ app shell), không cần cài qua store.
 
 ## Chạy bản desktop cục bộ
 
-Bản desktop thêm thư viện hồ sơ dạng file JSON qua `app/server.js` (Node thuần):
+Chạy máy chủ tĩnh cục bộ bằng Node.js qua `app/server.js`.
 
 ```
 npm start
 ```
 
-Cấu hình dữ liệu thật đặt trong `profiles/` (đã gitignore, không đi vào repo).
+Ứng dụng chỉ lưu hồ sơ và nháp trong trình duyệt. Chọn **Hồ sơ → Mã hóa hồ sơ** để đặt mật khẩu. Khi bật, bản Xuất JSON mới cũng được mã hóa. Không thể đặt lại mật khẩu nếu quên. File cũ trong `profiles/` cần nhập qua **Nhập JSON**.
 
 ## Kiểm thử
 
