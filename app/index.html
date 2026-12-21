@@ -993,7 +993,7 @@
     <p>Thanh đầu trang hiện tên hồ sơ và báo khi có thay đổi chưa lưu. Chọn <b>Lưu</b> để đặt tên lần đầu hoặc cập nhật hồ sơ đang mở. Chọn <b>Hủy</b> để quay về lần lưu gần nhất.</p>
     <p>Bấm <b>Hồ sơ</b> để <b>Tạo mới</b> từ mẫu hoặc <b>Nhập JSON</b>. Trên mỗi thẻ, chọn <b>Mở</b> để chuyển hồ sơ, <b>Lưu</b> để cập nhật hồ sơ đang mở, <b>Nhân bản</b> để sao chép bản đã lưu, hoặc <b>Đổi tên</b> để sửa tên và ghi chú. Nút ✕ ở góc phải yêu cầu xác nhận xóa. Bấm <b>Xong</b> để trở về kế hoạch. File nhập vào hoặc file trên đĩa bị hỏng, sai cấu trúc sẽ bị từ chối kèm lý do — hồ sơ đang mở và dữ liệu chưa lưu của bạn không bị ảnh hưởng.</p>
     <p>Khi đổi hồ sơ, chọn <b>Không chuyển</b> để ở lại, <b>Chuyển không lưu</b> để bỏ phần vừa sửa hoặc <b>Chuyển có lưu</b> để lưu trước khi đổi. Nếu phiên chỉnh sửa bị gián đoạn, khi mở lại ứng dụng bạn có thể phục hồi bản nháp khớp với hồ sơ và lần lưu đó.</p>
-    <p>Chọn <b>Hồ sơ → Mã hóa hồ sơ</b> để bảo vệ hồ sơ, bản nháp, bản tự lưu và các bản Xuất JSON mới bằng một mật khẩu từ 12 ký tự. Ví dụ, hãy ghép nhiều từ ngẫu nhiên và cất mật khẩu ở nơi an toàn. Quên mật khẩu sẽ không thể khôi phục. File đã tải xuống trước đây vẫn giữ nguyên. Khi cứu dữ liệu do lỗi lưu, nội dung sao chép vào bộ nhớ tạm chưa mã hóa. Khi dùng xong, chọn <b>Khóa ngay</b>. Tải lại trang hoặc nhập bản sao mã hóa sẽ yêu cầu mật khẩu. Khi chưa bật, dữ liệu và file JSON chưa mã hóa.</p>
+    <p>Chọn <b>Hồ sơ → Mã hóa hồ sơ</b> để bảo vệ hồ sơ, bản nháp, bản tự lưu và các bản Xuất JSON mới bằng một mật khẩu từ 8 ký tự. Hãy đặt một gợi ý riêng, không chứa mật khẩu hoặc thông tin nhạy cảm. Gợi ý hiện trên màn hình mở khóa. Nếu chấp nhận mất dữ liệu để làm lại, xem mục <b>Quên mật khẩu?</b> trên màn hình mở khóa. Quên mật khẩu sẽ không thể khôi phục. File đã tải xuống trước đây vẫn giữ nguyên. Khi cứu dữ liệu do lỗi lưu, nội dung sao chép vào bộ nhớ tạm chưa mã hóa. Khi dùng xong, chọn <b>Khóa ngay</b>. Tải lại trang hoặc nhập bản sao mã hóa sẽ yêu cầu mật khẩu. Muốn tắt mã hóa, hãy mở khóa rồi chọn <b>Hồ sơ → Tắt mã hóa</b> và nhập mật khẩu hiện tại. Xóa các hồ sơ không tự tắt bảo vệ vì vẫn có bản tự lưu. Khi chưa bật, dữ liệu và file JSON chưa mã hóa.</p>
     <p>Hồ sơ và bản nháp chỉ lưu trong trình duyệt này, kể cả khi chạy trên máy cá nhân. Để mở hồ sơ cũ trong thư mục profiles, chọn <b>Hồ sơ → Nhập JSON</b>. Chọn <b>Xuất JSON</b> trên thẻ cần sao lưu trước khi chuyển máy hoặc xóa dữ liệu trang.</p>
     <p>Mỗi dòng nhập được có nút × ở cuối dòng để xóa. Ứng dụng luôn hỏi lại trước khi xóa. Trên điện thoại, chạm tên mục ở thanh phía trên để sang mục khác.</p>
     <h3>Bạn muốn lập kế hoạch đến năm bao nhiêu tuổi?</h3>
@@ -1193,8 +1193,15 @@
 
 <!-- Dialog thông báo của app (thay alert/confirm mặc định của trình duyệt) -->
 <style>
-#vaultDialog {width:min(400px,88vw);border:0;border-radius:18px;padding:24px;color:#183b36}
+#vaultDialog {position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(400px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:18px;padding:24px;color:#183b36}
+#profileManager .mbtns {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch}
+#profileManager .mbtns button {min-height:44px;padding:8px 6px;margin:0;align-self:stretch;line-height:1.35;white-space:normal}
+#profileManager .mbtns button[hidden] {display:none}
 #vaultDialog::backdrop {background:#123b39ed}
+#vaultDialog h3 {margin:0 0 8px}
+#vaultDialog p {margin:0 0 14px;overflow-wrap:anywhere}
+#vaultDialog details {margin:12px 0 0;font-size:14px}
+#vaultDialog details p {margin:8px 0 0}
 #vaultDialog input {width:100%;box-sizing:border-box;margin-bottom:12px;padding:12px;font-size:16px}
 #vaultDialog input[hidden],#vaultDialog button[hidden]{display:none}
 #vaultError {color:#982919}
@@ -1203,16 +1210,20 @@
 <div id="vaultNotice" role="alert" hidden></div>
 <dialog id="vaultDialog" aria-labelledby="vaultTitle">
 <h3 id="vaultTitle"></h3><p id="vaultHelp"></p>
+<p id="vaultHintText" hidden></p>
 <input type="password" id="vaultPassword" placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="off">
 <input type="password" id="vaultRepeat" placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autocomplete="new-password">
+<input type="text" id="vaultHint" maxlength="120" placeholder="Gợi ý mật khẩu" aria-label="Gợi ý mật khẩu" aria-describedby="vaultHintHelp" autocomplete="off">
+<p id="vaultHintHelp">Gợi ý sẽ hiện trước khi mở khóa. Đừng ghi mật khẩu hoặc thông tin nhạy cảm.</p>
 <p id="vaultError" role="alert"></p>
 <button class="btn" id="vaultCancel">Hủy</button> <button class="btn" id="vaultOk">Mở khóa</button>
+<details id="vaultRecovery" hidden><summary>Quên mật khẩu?</summary><p>Để dùng lại từ đầu, trong cài đặt trình duyệt hãy tìm dữ liệu trang LifeHorizon (địa chỉ đang mở), xóa dữ liệu của riêng trang này rồi tải lại. Chỉ xóa bộ nhớ đệm (cache) sẽ không mở được kho.</p><p>Thao tác này xóa hồ sơ, bản nháp, bản tự lưu và thiết lập mã hóa trong trình duyệt này. Các file đã tải xuống vẫn còn. File đã mã hóa vẫn cần mật khẩu cũ để mở.</p></details>
 </dialog>
 <div class="mmask" id="profileManager">
   <div class="modal wide profiles-dialog" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
     <h4 id="profileTitle">Quản lý hồ sơ</h4>
     <div class="mbody" id="profileList"></div>
-    <div class="mbtns"><button type="button" class="btn" id="vaultToggle">Mã hóa hồ sơ</button><button type="button" class="mok" id="profileDone">Xong</button></div>
+    <div class="mbtns"><button type="button" class="btn" id="vaultToggle">Mã hóa hồ sơ</button><button type="button" class="btn" id="vaultDisable" hidden>Tắt mã hóa</button><button type="button" class="btn" id="profileDone">Xong</button></div>
   </div>
 </div>
 <div class="mmask" id="appModal">
@@ -1233,7 +1244,7 @@
 <script src="core/series.js?v=20261219-32"></script>
 <script src="core/profiles.js?v=20261221-security"></script>
 <script src="state/defaults.js?v=20261220-fund-opening"></script>
-<script src="state/vault.js?v=2"></script>
+<script src="state/vault.js?v=4"></script>
 <script src="state/persist.js?v=20261221-vault"></script>
 <script src="ui/common.js?v=20261221-security"></script>
 <script src="ui/setup.js?v=20261221-security"></script>
